@@ -1,0 +1,24 @@
+﻿packages:
+  - apps/*
+  - packages/*
+
+# A flat node_modules keeps install paths short. Deep pnpm store paths break
+# on Windows machines without long-path support (MAX_PATH = 260 characters).
+nodeLinker: hoisted
+
+# pnpm 10 skips dependency build scripts unless they are listed here.
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - prisma
+  - esbuild
+  - unrs-resolver
+  - '@tailwindcss/oxide'
+  - embedded-postgres
+  - '@embedded-postgres/windows-x64'
+  - '@embedded-postgres/linux-x64'
+  - '@embedded-postgres/darwin-arm64'
+  - '@embedded-postgres/darwin-x64'
+
+# Optional native speed-up for msgpackr (used by BullMQ); the pure JS fallback is fine.
+ignoredBuiltDependencies:
+  - msgpackr-extract

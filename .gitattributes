@@ -1,0 +1,2 @@
+# Store text files with LF line endings on every platform (Prettier writes LF too).
+* text=auto eol=lf

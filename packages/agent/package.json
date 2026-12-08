@@ -1,0 +1,23 @@
+{
+  "name": "@fl/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0",
+    "@axe-core/playwright": "4.14.1",
+    "@faker-js/faker": "^10.6.0",
+    "@fl/shared": "workspace:*",
+    "playwright": "1.65.2",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  }
+}

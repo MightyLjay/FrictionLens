@@ -1,0 +1,33 @@
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# local state: embedded Postgres data, dev mailbox, local file storage
+.local/
+
+# env files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# generated
+packages/db/src/generated/
+
+# test output
+e2e/test-results/
+e2e/report/
+playwright-report/
+test-results/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,751 @@
+// FrictionLens data model. Every tenant-owned row carries organizationId and
+// every query filters by it (see packages/db/src/tenant.ts).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Plan {
+  FREE
+  STARTER
+  GROWTH
+  AGENCY
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum BillingStatus {
+  NONE
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum VerificationMethod {
+  DNS_TXT
+  META_TAG
+  FILE
+}
+
+enum SiteEnvironment {
+  PRODUCTION
+  STAGING
+}
+
+enum SiteType {
+  ECOMMERCE
+  SAAS
+  OTHER
+}
+
+enum CredentialKind {
+  ACCOUNT
+  TEST_CARD
+}
+
+enum NetworkProfile {
+  NONE
+  FAST_4G
+  SLOW_3G
+}
+
+enum InputMode {
+  MOUSE
+  KEYBOARD_ONLY
+  TOUCH
+}
+
+enum BatchTrigger {
+  MANUAL
+  SCHEDULE
+  API
+  ONBOARDING
+}
+
+enum BatchStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  ABANDONED
+  BLOCKED
+  ERROR
+  CANCELED
+}
+
+enum ActionResult {
+  OK
+  FAILED
+  NO_EFFECT
+}
+
+enum FindingCategory {
+  BROKEN_FLOW
+  DEAD_END
+  CONFUSING_COPY
+  MISSING_INFO
+  TRUST_CONCERN
+  ACCESSIBILITY
+  MOBILE_LAYOUT
+  PERFORMANCE
+  FORM_VALIDATION
+  JS_ERROR
+  BROKEN_LINK
+  LOCALIZATION
+  UNEXPECTED_COST
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum FindingStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+enum FindingSource {
+  AI
+  AUTOMATIC
+}
+
+enum ScheduleTrigger {
+  CRON
+  DEPLOY
+}
+
+enum UsageKind {
+  RUN
+  LLM_TOKENS
+  PDF
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js
+// ---------------------------------------------------------------------------
+
+model User {
+  id                    String       @id @default(cuid())
+  name                  String?
+  email                 String?      @unique
+  emailVerified         DateTime?
+  image                 String?
+  defaultOrganizationId String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  accounts              Account[]
+  sessions              Session[]
+  memberships           Membership[]
+  auditLogs             AuditLog[]
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id                   String           @id @default(cuid())
+  name                 String
+  slug                 String           @unique
+  plan                 Plan             @default(FREE)
+  billingInterval      BillingInterval?
+  billingStatus        BillingStatus    @default(NONE)
+  stripeCustomerId     String?          @unique
+  stripeSubscriptionId String?          @unique
+  runsUsedThisPeriod   Int              @default(0)
+  periodResetsAt       DateTime
+  usageWarningSentAt   DateTime?
+  whiteLabelLogoUrl    String?
+  whiteLabelName       String?
+  alertMinSeverity     Severity         @default(HIGH)
+  // Value of the X-FrictionLens-Token header the tester sends, so owners can allowlist it.
+  allowlistToken       String           @unique
+  onboardedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  memberships       Membership[]
+  invitations       Invitation[]
+  webhookDeliveries WebhookDelivery[]
+  sites             Site[]
+  siteCredentials   SiteCredential[]
+  personas          Persona[]
+  journeys          Journey[]
+  batches           TestBatch[]
+  runs              Run[]
+  steps             Step[]
+  findings          Finding[]
+  occurrences       FindingOccurrence[]
+  reports           Report[]
+  schedules         Schedule[]
+  apiKeys           ApiKey[]
+  webhooks          Webhook[]
+  slackIntegration  SlackIntegration?
+  usageEvents       UsageEvent[]
+  auditLogs         AuditLog[]
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           Role         @default(MEMBER)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String
+  email          String
+  role           Role         @default(MEMBER)
+  token          String       @unique
+  invitedById    String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, email])
+  @@index([email])
+}
+
+// ---------------------------------------------------------------------------
+// Sites
+// ---------------------------------------------------------------------------
+
+model Site {
+  id                      String              @id @default(cuid())
+  organizationId          String
+  name                    String
+  baseUrl                 String
+  siteType                SiteType            @default(ECOMMERCE)
+  verificationToken       String              @unique
+  verificationMethod      VerificationMethod?
+  verifiedAt              DateTime?
+  verifiedWildcard        String?
+  lastVerificationCheckAt DateTime?
+  verificationError       String?
+  environment             SiteEnvironment     @default(PRODUCTION)
+  monthlyVisitors         Int?
+  conversionRate          Float?
+  averageOrderValue       Float?
+  currency                String              @default("USD")
+  country                 String              @default("US")
+  // Third-party checkout or login domains the agent may navigate to.
+  allowedDomains          String[]            @default([])
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credentials  SiteCredential[]
+  journeys     Journey[]
+  batches      TestBatch[]
+  runs         Run[]
+  findings     Finding[]
+  reports      Report[]
+  schedules    Schedule[]
+
+  @@index([organizationId])
+}
+
+model SiteCredential {
+  id                String         @id @default(cuid())
+  organizationId    String
+  siteId            String
+  label             String
+  kind              CredentialKind @default(ACCOUNT)
+  username          String
+  // AES-256-GCM ciphertext (packages/shared/src/server/crypto.ts).
+  encryptedPassword String
+  notes             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site              Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([siteId])
+}
+
+// ---------------------------------------------------------------------------
+// Personas and journeys
+// ---------------------------------------------------------------------------
+
+model Persona {
+  id             String         @id @default(cuid())
+  // null = built-in persona available to every organization.
+  organizationId String?
+  slug           String
+  name           String
+  age            Int
+  summary        String
+  techConfidence Int
+  patience       Int
+  deviceProfile  Json
+  network        NetworkProfile @default(FAST_4G)
+  cpuSlowdown    Float          @default(1)
+  locale         String         @default("en-US")
+  timezone       String         @default("America/New_York")
+  zoomPercent    Int            @default(100)
+  inputMode      InputMode      @default(MOUSE)
+  traits         String[]       @default([])
+  isBuiltIn      Boolean        @default(false)
+  basedOnId      String?
+  archivedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  runs           Run[]
+
+  @@unique([organizationId, slug])
+  @@index([isBuiltIn])
+}
+
+model Journey {
+  id                String        @id @default(cuid())
+  organizationId    String?
+  siteId            String?
+  templateKey       String?
+  name              String
+  goal              String
+  startPath         String        @default("/")
+  successCriteria   Json
+  stopBeforePayment Boolean       @default(true)
+  maxSteps          Int           @default(30)
+  isTemplate        Boolean       @default(false)
+  archivedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  organization      Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site              Site?         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  runs              Run[]
+
+  @@index([organizationId])
+  @@index([siteId])
+  @@index([isTemplate])
+}
+
+// ---------------------------------------------------------------------------
+// Test runs
+// ---------------------------------------------------------------------------
+
+model TestBatch {
+  id                String       @id @default(cuid())
+  organizationId    String
+  siteId            String
+  triggeredBy       BatchTrigger
+  commitSha         String?
+  targetUrlOverride String?
+  status            BatchStatus  @default(QUEUED)
+  scheduleId        String?
+  createdById       String?
+  apiKeyId          String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site              Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  runs              Run[]
+  report            Report?
+  occurrences       FindingOccurrence[]
+
+  @@index([organizationId])
+  @@index([siteId, createdAt])
+}
+
+model Run {
+  id              String       @id @default(cuid())
+  organizationId  String
+  batchId         String
+  siteId          String
+  journeyId       String
+  personaId       String
+  status          RunStatus    @default(QUEUED)
+  outcomeReason   String?
+  stepsCount      Int          @default(0)
+  durationMs      Int?
+  avgConfusion    Float?
+  maxConfusion    Int?
+  tokensIn        Int          @default(0)
+  tokensOut       Int          @default(0)
+  costUsd         Float        @default(0)
+  // Storage keys (not public URLs); the web app signs short-lived links on read.
+  videoUrl        String?
+  traceUrl        String?
+  errorMessage    String?
+  pagesVisited    String[]     @default([])
+  attempt         Int          @default(0)
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  batch           TestBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  site            Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  journey         Journey      @relation(fields: [journeyId], references: [id], onDelete: Restrict)
+  persona         Persona      @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  steps           Step[]
+  findings        Finding[]
+  occurrences     FindingOccurrence[]
+  usageEvents     UsageEvent[]
+
+  @@index([organizationId])
+  @@index([batchId])
+  @@index([siteId, createdAt])
+  @@index([status])
+}
+
+model Step {
+  id             String       @id @default(cuid())
+  organizationId String
+  runId          String
+  index          Int
+  url            String
+  pageTitle      String?
+  screenshotUrl  String?
+  observation    String
+  thought        String
+  feeling        String
+  confusion      Int
+  action         Json
+  actionResult   ActionResult
+  actionError    String?
+  consoleErrors  Json
+  failedRequests Json
+  timingsMs      Json
+  // Bounding box (viewport pixels, before scaling) of the element acted on, for the replay outline.
+  targetBox      Json?
+  targetLabel    String?
+  viewport       Json?
+  tokensIn       Int          @default(0)
+  tokensOut      Int          @default(0)
+  costUsd        Float        @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  run            Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  findings       Finding[]
+  occurrences    FindingOccurrence[]
+
+  @@unique([runId, index])
+  @@index([organizationId])
+}
+
+// ---------------------------------------------------------------------------
+// Findings and reports
+// ---------------------------------------------------------------------------
+
+model Finding {
+  id               String          @id @default(cuid())
+  organizationId   String
+  siteId           String
+  // The latest run (and step) where this finding was seen.
+  runId            String
+  stepId           String?
+  fingerprint      String
+  category         FindingCategory
+  severity         Severity
+  source           FindingSource
+  title            String
+  description      String
+  evidence         Json
+  suggestedFix     String
+  pageUrl          String
+  // "role:accessible name" of the element the finding points at (used to merge reworded AI findings).
+  elementKey       String?
+  personasAffected String[]        @default([])
+  occurrences      Int             @default(1)
+  status           FindingStatus   @default(OPEN)
+  regressed        Boolean         @default(false)
+  firstSeenAt      DateTime
+  lastSeenAt       DateTime
+  resolvedAt       DateTime?
+  firstBatchId     String?
+  lastBatchId      String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site             Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  run              Run             @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step             Step?           @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  occurrenceList   FindingOccurrence[]
+
+  @@unique([siteId, fingerprint])
+  @@index([organizationId])
+  @@index([siteId, status, severity])
+}
+
+// One row per run in which a finding was detected (powers "every run where it occurred").
+model FindingOccurrence {
+  id             String       @id @default(cuid())
+  organizationId String
+  findingId      String
+  runId          String
+  batchId        String
+  stepId         String?
+  personaSlug    String
+  severity       Severity
+  wasRegression  Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  finding        Finding      @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  run            Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  batch          TestBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  step           Step?        @relation(fields: [stepId], references: [id], onDelete: SetNull)
+
+  @@unique([findingId, runId])
+  @@index([organizationId])
+  @@index([batchId])
+}
+
+model Report {
+  id                             String       @id @default(cuid())
+  organizationId                 String
+  batchId                        String       @unique
+  siteId                         String
+  shareToken                     String       @unique
+  executiveSummary               String?
+  healthScore                    Float
+  frictionScore                  Float
+  journeySuccessRate             Float
+  estimatedMonthlyRevenueAtRisk  Float?
+  // Snapshot of matrix, top findings, changes and appendix at the time of the report.
+  data                           Json
+  pdfUrl                         String?
+  pdfGeneratedAt                 DateTime?
+  createdAt                      DateTime     @default(now())
+  updatedAt                      DateTime     @updatedAt
+  organization                   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  batch                          TestBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  site                           Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([siteId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Automation
+// ---------------------------------------------------------------------------
+
+model Schedule {
+  id             String          @id @default(cuid())
+  organizationId String
+  siteId         String
+  name           String
+  trigger        ScheduleTrigger @default(CRON)
+  cron           String?
+  timezone       String          @default("UTC")
+  journeyIds     String[]        @default([])
+  personaIds     String[]        @default([])
+  enabled        Boolean         @default(true)
+  lastRunAt      DateTime?
+  nextRunAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  site           Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([siteId])
+}
+
+model ApiKey {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  hashedKey      String       @unique
+  prefix         String
+  lastUsedAt     DateTime?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model Webhook {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  url                String
+  secret             String
+  events             String[]     @default([])
+  enabled            Boolean      @default(true)
+  lastDeliveryAt     DateTime?
+  lastDeliveryStatus Int?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries         WebhookDelivery[]
+
+  @@index([organizationId])
+}
+
+model WebhookDelivery {
+  id             String       @id @default(cuid())
+  organizationId String
+  webhookId      String
+  event          String
+  payload        Json
+  // PENDING, SUCCEEDED or FAILED
+  status         String       @default("PENDING")
+  attempts       Int          @default(0)
+  responseStatus Int?
+  error          String?
+  deliveredAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  webhook        Webhook      @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt])
+  @@index([organizationId])
+}
+
+model SlackIntegration {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  // Encrypted incoming-webhook URL.
+  webhookUrl     String
+  channelName    String
+  minSeverity    Severity     @default(HIGH)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model UsageEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  runId          String?
+  kind           UsageKind
+  quantity       Int
+  costUsd        Float        @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  run            Run?         @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String
+  targetType     String
+  targetId       String
+  metadata       Json         @default("{}")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([targetType, targetId])
+}
+
+// Fixed-window counters for rate limits (API keys, sign-in emails). Works without Redis.
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// Each worker process reports in every 30 seconds so the dashboard can show whether
+// runs will start and whether the AI provider is configured.
+model WorkerHeartbeat {
+  id            String   @id
+  hostname      String
+  version       String
+  llmProvider   String
+  llmConfigured Boolean
+  browserReady  Boolean
+  startedAt     DateTime
+  lastSeenAt    DateTime
+}
