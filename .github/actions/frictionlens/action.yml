@@ -1,0 +1,75 @@
+name: FrictionLens usability test
+description: Start a FrictionLens test batch on a deploy (for example a preview URL), wait for it, summarize the results and fail on new critical problems.
+author: FrictionLens
+branding:
+  icon: search
+  color: blue
+
+inputs:
+  api-key:
+    description: FrictionLens API key (Settings → API keys). Store it as a repository secret.
+    required: true
+  site-id:
+    description: The site's id (in the dashboard URL, /app/sites/<site-id>).
+    required: true
+  target-url:
+    description: URL to test instead of the site's URL, e.g. a preview deploy. Must be on the verified domain or match its verified wildcard.
+    required: false
+    default: ''
+  api-url:
+    description: Base URL of your FrictionLens app (its APP_URL), e.g. https://frictionlens.example.com.
+    required: true
+  journey-ids:
+    description: Comma-separated journey ids. Empty uses the site's on-deploy schedule (or its defaults).
+    required: false
+    default: ''
+  persona-ids:
+    description: Comma-separated persona ids. Empty uses the site's on-deploy schedule (or its defaults).
+    required: false
+    default: ''
+  commit-sha:
+    description: Commit to record on the batch.
+    required: false
+    default: ${{ github.sha }}
+  fail-on:
+    description: Fail the job when the batch finds a new problem at or above this severity (CRITICAL, HIGH, MEDIUM, LOW) or "none".
+    required: false
+    default: CRITICAL
+  timeout-minutes:
+    description: How long to wait for the batch before failing.
+    required: false
+    default: '30'
+
+outputs:
+  batch-id:
+    description: The batch id.
+    value: ${{ steps.run.outputs.batch-id }}
+  status:
+    description: Final batch status (COMPLETED, FAILED or CANCELED).
+    value: ${{ steps.run.outputs.status }}
+  report-url:
+    description: Link to the report in the dashboard (empty if it was not built in time).
+    value: ${{ steps.run.outputs.report-url }}
+  health-score:
+    description: Health score from the report (0-100).
+    value: ${{ steps.run.outputs.health-score }}
+  new-critical:
+    description: Number of new critical problems.
+    value: ${{ steps.run.outputs.new-critical }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      run: node "${{ github.action_path }}/run.mjs"
+      env:
+        FL_API_KEY: ${{ inputs.api-key }}
+        FL_SITE_ID: ${{ inputs.site-id }}
+        FL_TARGET_URL: ${{ inputs.target-url }}
+        FL_API_URL: ${{ inputs.api-url }}
+        FL_JOURNEY_IDS: ${{ inputs.journey-ids }}
+        FL_PERSONA_IDS: ${{ inputs.persona-ids }}
+        FL_COMMIT_SHA: ${{ inputs.commit-sha }}
+        FL_FAIL_ON: ${{ inputs.fail-on }}
+        FL_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}

@@ -1,0 +1,65 @@
+# Local services for FrictionLens: Postgres, Redis and MinIO (S3-compatible storage).
+# Start with: docker compose up -d
+# No Docker? `pnpm services` starts Postgres without it and the app can use
+# QUEUE_BACKEND=postgres and STORAGE_DRIVER=local instead of Redis and MinIO.
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: frictionlens
+      POSTGRES_PASSWORD: frictionlens
+      POSTGRES_DB: frictionlens
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U frictionlens']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: frictionlens
+      MINIO_ROOT_PASSWORD: frictionlens-secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - miniodata:/data
+
+  # Creates the media bucket once MinIO is up.
+  minio-setup:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 frictionlens frictionlens-secret; do sleep 1; done;
+      mc mb --ignore-existing local/frictionlens-media;
+      exit 0;
+      "
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
