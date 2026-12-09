@@ -1,5 +1,7 @@
 # Portfolio and résumé
 
+> **Outdated copy.** The portfolio now lives in its own repository, [MightyLjay/Portfolio](https://github.com/MightyLjay/Portfolio), where Docket, Project Barangay and FrictionLens are projects 1 to 3. Edit it there; this folder is the original template and is no longer updated.
+
 A one-page personal portfolio and résumé site for a front-end developer. It is styled like a mid-century paperback series: navy bands, white covers, condensed sans-serif titles over serif text, in light and dark themes. Everything is in one self-contained `index.html`; there is no build step.
 
 This folder is a separate project from FrictionLens. It is stored in this repo so it can be reached from any computer, and nothing else in the repo uses it.
