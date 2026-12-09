@@ -1,10 +1,11 @@
 # Handoff: resume here
 
-Last updated 2026-12-09. This covers the portfolio site in this folder, a separate project from FrictionLens.
+Last updated 2026-12-10. This covers the portfolio site in this folder, a separate project from FrictionLens.
 
 ## Status
 
 - **Built:** the page is a complete template. It has the layout, light and dark themes, Present mode, Proof mode, the print-to-PDF résumé, and metadata for search and link previews.
+- **Project 1 is FrictionLens** (this repo), linking to its source on GitHub. Add a "Live site" link once it is deployed (see DEPLOY.md at the repo root), and update its Outcome line when it has real users.
 - **Not yet personal:** 65 different bracketed placeholders (136 in all), the contact placeholders, the "YN" initials and the page title still need your details.
 - **Missing files:** `portrait.jpg` and `og-image.png` don't exist yet.
 - **Not published.** The page isn't online yet.
