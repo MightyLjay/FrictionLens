@@ -22,6 +22,7 @@ Personas are simulations, so confirm important findings with real users.
 | `packages/shared` | Types, schemas, plan limits and scoring |
 | `packages/emails` | Email templates |
 | `.github/actions/frictionlens` | A GitHub Action that runs a test batch and fails the build when it finds new problems |
+| `portfolio` | Not part of FrictionLens: a separate one-page portfolio and résumé site, stored here so it can be reached from any computer. See [portfolio/README.md](portfolio/README.md) |
 
 ## Run it locally
 

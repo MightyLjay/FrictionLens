@@ -196,6 +196,10 @@ git clone https://github.com/MightyLjay/FrictionLens.git
 
 - **Git on the build computer:** it has no Git installed. The build session used a portable Git kept in its temporary tools folder, which goes away with that session. Install Git for Windows from git-scm.com first; the per-user install needs no admin rights.
 
+## Also in this repo: the portfolio site
+
+`portfolio/` is a separate project, not part of FrictionLens: a one-page portfolio and résumé site, still a template full of placeholders. It is stored here so it can be reached from any computer. It has its own [README](portfolio/README.md) and [HANDOFF](portfolio/HANDOFF.md), with its own prompt to paste.
+
 ## Prompt to paste next time
 
 > Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (the onboarding wizard), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.
