@@ -75,9 +75,10 @@ function describeClickError(err: unknown): string {
   return `That did not work (${truncate(msg.split('\n')[0] ?? msg, 140)}).`;
 }
 
+/** Focus inside an iframe counts as payment: card fields from Stripe, Adyen and others live in iframes. */
 async function focusedIsPayment(page: Page): Promise<boolean> {
   return (await page.evaluate(
-    `(() => { const el = document.activeElement; if (!el) return false; const s = ((el.getAttribute('autocomplete')||'') + ' ' + (el.getAttribute('name')||'') + ' ' + (el.id||'') + ' ' + (el.getAttribute('placeholder')||'') + ' ' + (el.getAttribute('aria-label')||'')).toLowerCase(); return s.trim().startsWith('cc-') || /cc-|card.?num|cc.?num|credit.?card|cvc|cvv|security.?code|card.?code|expir/.test(s); })()`,
+    `(() => { const el = document.activeElement; if (!el) return false; if (el.tagName === 'IFRAME') return true; const s = ((el.getAttribute('autocomplete')||'') + ' ' + (el.getAttribute('name')||'') + ' ' + (el.id||'') + ' ' + (el.getAttribute('placeholder')||'') + ' ' + (el.getAttribute('aria-label')||'')).toLowerCase(); return s.trim().startsWith('cc-') || /cc-|card.?num|cc.?num|credit.?card|cvc|cvv|security.?code|card.?code|expir/.test(s); })()`,
   )) as boolean;
 }
 

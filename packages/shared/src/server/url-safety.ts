@@ -26,20 +26,57 @@ function isPrivateV4(ip: string): boolean {
   );
 }
 
-/** True for loopback, private, link-local, CGNAT, multicast and reserved addresses. */
-export function isPrivateIp(ip: string): boolean {
-  const version = isIP(ip);
-  if (version === 4) return isPrivateV4(ip);
-  if (version === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::1' || lower === '::') return true;
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped?.[1]) return isPrivateV4(mapped[1]);
-    if (/^f[cd][0-9a-f]{2}:/.test(lower)) return true; // fc00::/7 unique local
-    if (/^fe[89ab][0-9a-f]:/.test(lower)) return true; // fe80::/10 link local
-    if (lower.startsWith('ff')) return true; // multicast
-    return false;
+/** Parses an IPv6 address (any notation, including a dotted IPv4 tail) into 16 bytes. */
+function ipv6Bytes(ip: string): number[] | null {
+  let text = ip.toLowerCase().split('%')[0]!;
+  const tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (tail?.[1]) {
+    const v4 = tail[1].split('.').map(Number);
+    if (v4.some((n) => !(n >= 0 && n <= 255))) return null;
+    text = `${text.slice(0, -tail[1].length)}${((v4[0]! << 8) | v4[1]!).toString(16)}:${((v4[2]! << 8) | v4[3]!).toString(16)}`;
   }
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 0) return null;
+  const groups = [...head, ...Array(Math.max(0, missing)).fill('0'), ...rest];
+  const bytes: number[] = [];
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    const n = parseInt(g, 16);
+    bytes.push(n >> 8, n & 0xff);
+  }
+  return bytes.length === 16 ? bytes : null;
+}
+
+function isPrivateV6(ip: string): boolean {
+  const b = ipv6Bytes(ip);
+  if (!b) return true;
+  const zeros = (from: number, to: number) => b.slice(from, to).every((x) => x === 0);
+  const v4 = (offset: number) => b.slice(offset, offset + 4).join('.');
+  if (zeros(0, 15) && (b[15] === 0 || b[15] === 1)) return true; // :: and ::1
+  // Addresses that embed an IPv4 address are judged by that address:
+  // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible), 64:ff9b::/96 (NAT64) and 2002::/16 (6to4).
+  if (zeros(0, 10) && b[10] === 0xff && b[11] === 0xff) return isPrivateV4(v4(12));
+  if (zeros(0, 12)) return isPrivateV4(v4(12));
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zeros(4, 12)) return isPrivateV4(v4(12));
+  if (b[0] === 0x20 && b[1] === 0x02) return isPrivateV4(v4(2));
+  if ((b[0]! & 0xfe) === 0xfc) return true; // fc00::/7 unique local
+  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true; // fe80::/10 link local
+  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0xc0) return true; // fec0::/10 old site local
+  if (b[0] === 0xff) return true; // multicast
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true; // documentation
+  return false;
+}
+
+/** True for loopback, private, link-local, CGNAT, multicast and reserved addresses (IPv4 and IPv6). */
+export function isPrivateIp(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, '');
+  const version = isIP(clean.split('%')[0]!);
+  if (version === 4) return isPrivateV4(clean);
+  if (version === 6) return isPrivateV6(clean);
   return true;
 }
 

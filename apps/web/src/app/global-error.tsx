@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
+import { reportClientError } from '@/lib/report-error';
 import './globals.css';
 
 // Replaces the root layout when it fails, so it brings its own document, styles and theme.
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error(error);
+    reportClientError(error);
     try {
       const t = localStorage.getItem('fl-theme');
       const dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;

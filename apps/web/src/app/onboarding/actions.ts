@@ -9,6 +9,7 @@ import { prisma, scoped, type TenantContext, type User } from '@fl/db';
 import { addTemplateJourneys, createOrganization, createSite, defaultJourneyKeys, normalizeBaseUrl, verifySite } from '@fl/db/services';
 import { CreateSiteInputSchema, type CreateSiteInput } from '@fl/shared';
 import { env } from '@fl/shared/server';
+import { limitExceeded, TOO_MANY } from '@/lib/rate-limit';
 import { actionError, formString, type ActionState } from '@/lib/actions';
 import { ORG_COOKIE, getTenant, requireTenant, requireUser } from '@/lib/session';
 
@@ -116,6 +117,8 @@ export async function addDemoShopAction(_prev: ActionState, _formData: FormData)
 /** Step 2: check ownership; on success go straight on to picking tests. */
 export async function checkOnboardingVerificationAction(siteId: string, _prev: ActionState, _formData: FormData): Promise<ActionState> {
   const { ctx } = await requireTenant();
+  const limited = await limitExceeded([{ key: `verify:${ctx.organizationId}`, limit: 20, windowSeconds: 600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     const { result } = await verifySite(ctx, siteId);
     if (!result.ok) return { ok: false, error: 'We could not find your verification token yet.', data: { details: result.details } };

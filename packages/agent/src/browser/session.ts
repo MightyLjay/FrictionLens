@@ -4,23 +4,42 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { BOT_UA_SUFFIX, NETWORK_CONDITIONS } from '@fl/shared';
-import { assertSafeTarget, isNavigationAllowed, isPrivateIp, isVerifiedHost, type SiteDomainScope } from '@fl/shared/server';
+import { assertSafeTarget, isNavigationAllowed, isPrivateIp, isVerifiedHost, privateTargetsAllowed, trustedOrigins, type SiteDomainScope } from '@fl/shared/server';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type { FailedRequest, RunConfig } from '../types';
+import { startEgressProxy, type EgressProxy } from './egress-proxy';
 import { initScript } from './page-scripts';
 
 let sharedBrowser: Browser | null = null;
 let launching: Promise<Browser> | null = null;
+let egressProxy: EgressProxy | null = null;
+
+function trustedHostPorts(): string[] {
+  return trustedOrigins().map((origin) => {
+    const u = new URL(origin);
+    return `${u.hostname}:${u.port || (u.protocol === 'https:' ? 443 : 80)}`;
+  });
+}
 
 /** One Chromium per worker process, shared by all runs (each run gets its own isolated context). */
 export async function getBrowser(): Promise<Browser> {
   if (sharedBrowser?.isConnected()) return sharedBrowser;
   if (!launching) {
-    launching = chromium
-      .launch({
+    launching = (async () => {
+      // Without ALLOW_PRIVATE_TARGETS every request goes through the egress proxy, which refuses
+      // private addresses (including redirect hops, which request routing never sees).
+      let proxy: { server: string; bypass: string } | undefined;
+      if (!privateTargetsAllowed()) {
+        egressProxy ??= await startEgressProxy({ trustedHosts: trustedHostPorts() });
+        // "<-loopback>" stops Chromium from sending localhost straight past the proxy.
+        proxy = { server: egressProxy.url, bypass: '<-loopback>' };
+      }
+      return chromium.launch({
         headless: process.env.HEADFUL !== '1',
         args: ['--disable-dev-shm-usage', '--no-first-run', '--no-default-browser-check'],
-      })
+        proxy,
+      });
+    })()
       .then((b) => {
         sharedBrowser = b;
         b.on('disconnected', () => {
@@ -39,6 +58,9 @@ export async function closeBrowser(): Promise<void> {
   const b = sharedBrowser;
   sharedBrowser = null;
   if (b) await b.close().catch(() => undefined);
+  const p = egressProxy;
+  egressProxy = null;
+  if (p) await p.close().catch(() => undefined);
 }
 
 export async function browserAvailable(): Promise<boolean> {
@@ -208,6 +230,19 @@ export class BrowserSession {
       if (request.resourceType() === 'document' || request.resourceType() === 'script' || request.resourceType() === 'fetch' || request.resourceType() === 'xhr') {
         this.events.failedRequests.push({ url: request.url().slice(0, 500), status: 0, method: request.method(), resourceType: request.resourceType() });
       }
+    });
+    // Request routing only sees the first URL of a redirect chain. A redirect that lands the
+    // page outside the verified domain is caught here: the page goes back and the URL is
+    // reported as a blocked navigation.
+    page.on('framenavigated', (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const url = frame.url();
+      if (!url || url === 'about:blank' || isNavigationAllowed(url, this.scope)) return;
+      this.events.blockedNavigations.push(url);
+      void page
+        .goBack({ timeout: 10_000 })
+        .then((r) => (r && isNavigationAllowed(page.url(), this.scope) ? r : page.goto('about:blank')))
+        .catch(() => page.goto('about:blank').catch(() => undefined));
     });
     page.on('download', (download) => {
       void download.cancel().catch(() => undefined);

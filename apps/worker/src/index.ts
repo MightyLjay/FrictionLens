@@ -21,7 +21,7 @@ const log = createLogger('worker', { workerId });
 const HEARTBEAT_MS = 30_000;
 
 if (sentryConfigured()) {
-  Sentry.init({ dsn: env().SENTRY_DSN, environment: env().NODE_ENV, tracesSampleRate: 0 });
+  Sentry.init({ dsn: env().SENTRY_DSN, environment: env().SENTRY_ENVIRONMENT ?? env().NODE_ENV, tracesSampleRate: 0 });
 }
 
 function track<T>(fn: () => Promise<T>): Promise<T> {

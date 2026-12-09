@@ -32,6 +32,7 @@ import {
 } from '@fl/db/services';
 import { emailElements, sendEmail } from '@fl/emails';
 import { appUrl } from '@fl/shared/server';
+import { limitExceeded, TOO_MANY } from '@/lib/rate-limit';
 import { actionError, formList, formString, type ActionState } from '@/lib/actions';
 import { ORG_COOKIE, requireTenant } from '@/lib/session';
 
@@ -102,6 +103,8 @@ function deliveryNote(delivered: 'resend' | 'dev-mailbox' | 'skipped'): string {
 
 export async function inviteMemberAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { ctx, user, org } = await requireTenant();
+  const limited = await limitExceeded([{ key: `invite:org:${ctx.organizationId}`, limit: 30, windowSeconds: 3600 }, { key: `invite:user:${user.id}`, limit: 20, windowSeconds: 3600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     const { invitation, token } = await inviteMember(ctx, { email: formString(formData, 'email'), role: formString(formData, 'role') || 'MEMBER' });
     const { url, delivered } = await sendInvitation({
@@ -123,6 +126,8 @@ export async function inviteMemberAction(_prev: ActionState, formData: FormData)
 
 export async function resendInvitationAction(invitationId: string, _prev: ActionState, _formData: FormData): Promise<ActionState> {
   const { ctx, user, org } = await requireTenant();
+  const limited = await limitExceeded([{ key: `invite:org:${ctx.organizationId}`, limit: 30, windowSeconds: 3600 }, { key: `invite:user:${user.id}`, limit: 20, windowSeconds: 3600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     const existing = await prisma.invitation.findFirst({ where: { id: invitationId, organizationId: ctx.organizationId } });
     if (!existing) return { error: 'That invitation no longer exists.' };
@@ -272,6 +277,8 @@ export async function rotateWebhookSecretAction(webhookId: string, _prev: Action
 
 export async function testWebhookAction(webhookId: string, _prev: ActionState, _formData: FormData): Promise<ActionState> {
   const { ctx } = await requireTenant();
+  const limited = await limitExceeded([{ key: `webhook-test:${ctx.organizationId}`, limit: 10, windowSeconds: 600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     await queueTestWebhook(ctx, webhookId);
     const worker = await workerStatus();
@@ -314,6 +321,8 @@ export async function saveSlackAction(_prev: ActionState, formData: FormData): P
 
 export async function testSlackAction(_prev: ActionState, _formData: FormData): Promise<ActionState> {
   const { ctx } = await requireTenant();
+  const limited = await limitExceeded([{ key: `slack-test:${ctx.organizationId}`, limit: 10, windowSeconds: 600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     const channel = await sendSlackTest(ctx);
     return { ok: true, message: `Test message sent to #${channel}.` };

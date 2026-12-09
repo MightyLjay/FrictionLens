@@ -3,12 +3,13 @@
 import { TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { reportClientError } from '@/lib/report-error';
 import { Logo } from '@/components/common';
 import { Button } from '@/components/ui/button';
 
 export default function RootError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error(error);
+    reportClientError(error);
   }, [error]);
   const digest = error instanceof Error && 'digest' in error ? String((error as Error & { digest?: string }).digest ?? '') : '';
   return (

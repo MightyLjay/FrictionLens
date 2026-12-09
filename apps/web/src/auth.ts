@@ -7,6 +7,7 @@ import Google from 'next-auth/providers/google';
 import { prisma } from '@fl/db';
 import { emailElements, sendEmail } from '@fl/emails';
 import { env, googleAuthConfigured } from '@fl/shared/server';
+import { rateLimit } from '@/lib/rate-limit';
 
 const magicLink: EmailConfig = {
   id: 'email',
@@ -15,6 +16,14 @@ const magicLink: EmailConfig = {
   maxAge: 60 * 60,
   from: env().EMAIL_FROM,
   async sendVerificationRequest({ identifier, url }) {
+    // The link is built from the request's Host header. Refuse to email a link to any other
+    // origin than APP_URL, so a forged Host header cannot point the link at another site.
+    if (new URL(url).origin !== new URL(env().APP_URL).origin) {
+      throw new Error('The sign-in link does not point at APP_URL; check APP_URL and the proxy Host header.');
+    }
+    // Also covers direct POSTs to /api/auth/signin/email that skip the sign-in form's own limit.
+    const limited = await rateLimit(`magic-link:${identifier.toLowerCase()}`, 5, 15 * 60);
+    if (!limited.ok) throw new Error('Too many sign-in links were requested for this address.');
     const host = new URL(url).host;
     const result = await sendEmail({
       to: identifier,

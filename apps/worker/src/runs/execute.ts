@@ -123,6 +123,14 @@ export async function executeRun(runId: string, opts: ExecuteOptions = {}): Prom
   if (claim === 'busy') return { kind: 'delayed', reason: `${MAX_RUNS_PER_SITE} runs already in progress on this site` };
   if (claim === 'gone') return { kind: 'skipped', reason: 'run was canceled' };
 
+  // Ownership can lapse between queuing and running (the 30-day re-check): never test a site
+  // that is not verified right now.
+  if (!run.site.verifiedAt) {
+    await finishWithoutRunning(run, 'The site is no longer verified. Check ownership again, then retry the run.', 'Site not verified');
+    await afterRunFinished(run.batchId, opts);
+    return { kind: 'finished', status: 'ERROR', runId };
+  }
+
   const llm = opts.llm ?? sharedProvider();
   if (llm.name === 'anthropic' && !(await llmStatus()).configured) {
     await finishWithoutRunning(run, NOT_CONFIGURED_REASON, 'AI provider not configured');

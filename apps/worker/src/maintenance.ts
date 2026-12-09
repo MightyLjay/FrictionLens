@@ -9,6 +9,7 @@ import { afterRunFinished } from './runs/execute';
 
 const log = createLogger('worker.maintenance');
 const DAY = 24 * 3600 * 1000;
+const RETENTION_BATCH = 500;
 
 /** Repeatable maintenance jobs: [task, cron]. */
 export const MAINTENANCE_SCHEDULE: [MaintenanceJobData['task'], string][] = [
@@ -57,22 +58,26 @@ export async function applyRetention(now = new Date()): Promise<number> {
   const orgs = await prisma.organization.findMany({ select: { id: true, plan: true } });
   for (const org of orgs) {
     const cutoff = new Date(now.getTime() - getPlanLimits(org.plan).retentionDays * DAY);
-    const runs = await prisma.run.findMany({
-      where: {
-        organizationId: org.id,
-        finishedAt: { lt: cutoff },
-        OR: [{ videoUrl: { not: null } }, { traceUrl: { not: null } }, { steps: { some: { screenshotUrl: { not: null } } } }],
-      },
-      select: { id: true },
-      take: 500,
-    });
-    for (const run of runs) {
-      await storage().deletePrefix(storageKeys.runPrefix(org.id, run.id));
-      await prisma.$transaction([
-        prisma.run.update({ where: { id: run.id }, data: { videoUrl: null, traceUrl: null } }),
-        prisma.step.updateMany({ where: { runId: run.id }, data: { screenshotUrl: null } }),
-      ]);
-      cleaned++;
+    // Batches of 500; each cleaned run drops out of the query, so this ends when none are left.
+    for (;;) {
+      const runs = await prisma.run.findMany({
+        where: {
+          organizationId: org.id,
+          finishedAt: { lt: cutoff },
+          OR: [{ videoUrl: { not: null } }, { traceUrl: { not: null } }, { steps: { some: { screenshotUrl: { not: null } } } }],
+        },
+        select: { id: true },
+        take: RETENTION_BATCH,
+      });
+      for (const run of runs) {
+        await storage().deletePrefix(storageKeys.runPrefix(org.id, run.id));
+        await prisma.$transaction([
+          prisma.run.update({ where: { id: run.id }, data: { videoUrl: null, traceUrl: null } }),
+          prisma.step.updateMany({ where: { runId: run.id }, data: { screenshotUrl: null } }),
+        ]);
+        cleaned++;
+      }
+      if (runs.length < RETENTION_BATCH) break;
     }
   }
   await prisma.rateLimit.deleteMany({ where: { expiresAt: { lt: now } } });

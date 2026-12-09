@@ -61,6 +61,7 @@ export const EnvSchema = z.object({
   STRIPE_PRICE_AGENCY_ANNUAL: optional,
 
   SENTRY_DSN: optional,
+  SENTRY_ENVIRONMENT: optional,
 
   WORKER_CONCURRENCY: num(2),
   WORKER_PORT: num(3003),

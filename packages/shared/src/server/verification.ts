@@ -1,7 +1,7 @@
 // Site ownership verification (section 6): DNS TXT, a meta tag or a file under /.well-known.
 import { resolveTxt } from 'node:dns/promises';
 import { BOT_UA_SUFFIX } from '../personas';
-import { assertSafeTarget } from './url-safety';
+import { assertSafeTarget, hostMatchesPattern } from './url-safety';
 
 export const VERIFY_TXT_PREFIX = 'frictionlens-verify=';
 export const VERIFY_META_NAME = 'frictionlens-verify';
@@ -62,7 +62,14 @@ async function fetchText(url: string, deps: VerificationDeps, maxBytes = 1_000_0
       headers: { 'user-agent': `Mozilla/5.0 (compatible; ${BOT_UA_SUFFIX})`, accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' },
     });
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-      current = new URL(res.headers.get('location')!, current).toString();
+      const next = new URL(res.headers.get('location')!, current);
+      // Only the site itself may serve the proof: follow redirects within the same host
+      // (and its www twin), never to another domain.
+      const sameSite = (h: string) => h.toLowerCase().replace(/^www\./, '');
+      if (sameSite(next.hostname) !== sameSite(new URL(url).hostname)) {
+        throw new Error(`redirected to another domain (${next.hostname})`);
+      }
+      current = next.toString();
       continue;
     }
     const buf = Buffer.from(await res.arrayBuffer());
@@ -86,7 +93,9 @@ export async function checkSiteVerification(
 
   // 1. DNS TXT on the host, or on the wildcard's parent domain.
   const dnsHosts = [base.hostname];
-  if (opts.wildcard?.startsWith('*.')) dnsHosts.unshift(opts.wildcard.slice(2));
+  // The wildcard only counts when it covers the site's own host: proof on attacker.com must not
+  // verify a site on victim.com.
+  if (opts.wildcard?.startsWith('*.') && hostMatchesPattern(base.hostname, opts.wildcard)) dnsHosts.unshift(opts.wildcard.slice(2));
   const lookupTxt = deps.resolveTxt ?? resolveTxt;
   for (const host of dnsHosts) {
     try {

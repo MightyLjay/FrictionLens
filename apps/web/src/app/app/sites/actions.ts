@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import { prisma, requireRole, scoped } from '@fl/db';
 import { addTemplateJourneys, audit, createBatch, createSite, defaultJourneyKeys, schedulerId, verifySite } from '@fl/db/services';
 import { CreateSiteInputSchema, SiteSettingsInputSchema } from '@fl/shared';
-import { createLogger, getQueue, storage, storageKeys } from '@fl/shared/server';
+import { createLogger, getQueue, hostMatchesPattern, storage, storageKeys } from '@fl/shared/server';
+import { limitExceeded, TOO_MANY } from '@/lib/rate-limit';
 import { actionError, formList, formString, type ActionState } from '@/lib/actions';
 import { requireTenant } from '@/lib/session';
 
@@ -13,6 +14,8 @@ const log = createLogger('web.sites');
 
 export async function createSiteAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { ctx } = await requireTenant();
+  const limited = await limitExceeded([{ key: `site-create:${ctx.organizationId}`, limit: 20, windowSeconds: 3600 }], TOO_MANY);
+  if (limited) return { error: limited };
   let siteId: string;
   try {
     const input = CreateSiteInputSchema.parse({
@@ -32,6 +35,8 @@ export async function createSiteAction(_prev: ActionState, formData: FormData): 
 
 export async function checkVerificationAction(siteId: string, _prev: ActionState, _formData: FormData): Promise<ActionState> {
   const { ctx } = await requireTenant();
+  const limited = await limitExceeded([{ key: `verify:${ctx.organizationId}`, limit: 20, windowSeconds: 600 }], TOO_MANY);
+  if (limited) return { error: limited };
   try {
     const { result } = await verifySite(ctx, siteId);
     revalidatePath(`/app/sites/${siteId}`, 'layout');
@@ -86,6 +91,9 @@ export async function updateSiteSettingsAction(siteId: string, _prev: ActionStat
         .filter(Boolean),
       verifiedWildcard: formString(formData, 'verifiedWildcard').trim() || null,
     });
+    if (input.verifiedWildcard && !hostMatchesPattern(new URL(site.baseUrl).hostname, input.verifiedWildcard)) {
+      return { error: `The wildcard must cover the site's own address (${new URL(site.baseUrl).hostname}).`, fieldErrors: { verifiedWildcard: ['Use a pattern that includes the site address.'] } };
+    }
     const wildcardChanged = (input.verifiedWildcard ?? null) !== (site.verifiedWildcard ?? null);
     await prisma.site.update({
       where: { id: site.id },
