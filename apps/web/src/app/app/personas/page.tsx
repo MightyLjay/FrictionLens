@@ -38,11 +38,27 @@ function valuesOf(p: Persona, rename?: string): PersonaValues {
 function PersonaFacts({ p }: { p: Persona }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-1">
-      <Badge>{describeDevice({ deviceProfile: p.deviceProfile as unknown as DeviceProfile, zoomPercent: p.zoomPercent })}</Badge>
-      <Badge>{INPUT_MODE_LABELS[p.inputMode]}</Badge>
-      {p.network !== 'NONE' ? <Badge>{NETWORK_LABELS[p.network]}</Badge> : null}
-      {p.cpuSlowdown > 1 ? <Badge>{p.cpuSlowdown}× slower CPU</Badge> : null}
-      {p.locale !== 'en-US' ? <Badge>{p.locale}</Badge> : null}
+      <li>
+        <Badge>{describeDevice({ deviceProfile: p.deviceProfile as unknown as DeviceProfile, zoomPercent: p.zoomPercent })}</Badge>
+      </li>
+      <li>
+        <Badge>{INPUT_MODE_LABELS[p.inputMode]}</Badge>
+      </li>
+      {p.network !== 'NONE' ? (
+        <li>
+          <Badge>{NETWORK_LABELS[p.network]}</Badge>
+        </li>
+      ) : null}
+      {p.cpuSlowdown > 1 ? (
+        <li>
+          <Badge>{p.cpuSlowdown}× slower CPU</Badge>
+        </li>
+      ) : null}
+      {p.locale !== 'en-US' ? (
+        <li>
+          <Badge>{p.locale}</Badge>
+        </li>
+      ) : null}
     </ul>
   );
 }

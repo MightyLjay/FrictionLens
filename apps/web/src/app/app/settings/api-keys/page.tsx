@@ -126,7 +126,7 @@ export default async function ApiKeysPage() {
           <CardDescription>Without journeyIds and personaIds, the site&apos;s on-deploy schedule (or its defaults) decides what runs.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2">
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{example}</pre>
+          <pre tabIndex={0} className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{example}</pre>
           <div>
             <CopyButton value={example} label="Copy example" />
           </div>

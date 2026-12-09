@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 function Code({ children }: { children: string }) {
   return (
     <div className="relative">
-      <pre className="overflow-x-auto rounded-lg border bg-muted p-4 pr-24 font-mono text-xs leading-relaxed">{children}</pre>
+      <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-muted p-4 pr-24 font-mono text-xs leading-relaxed">{children}</pre>
       <div className="absolute top-2 right-2">
         <CopyButton value={children} />
       </div>

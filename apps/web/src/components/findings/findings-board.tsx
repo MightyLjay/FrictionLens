@@ -31,22 +31,28 @@ const COLUMNS: { status: FindingStatus; label: string }[] = [
   { status: 'IGNORED', label: 'Ignored' },
 ];
 
-function StatusButtons({ id, status }: { id: string; status: FindingStatus }) {
+// Each card has the same three buttons, so the finding's title is added for screen readers,
+// after the visible word so that voice control ("click Resolve") still matches.
+function StatusButtons({ id, status, title }: { id: string; status: FindingStatus; title: string }) {
+  const about = <span className="sr-only">: {title}</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {status !== 'RESOLVED' ? (
-        <Button type="submit" name="status" value={`RESOLVED:${id}`} size="sm" variant="outline" aria-label="Mark resolved">
+        <Button type="submit" name="status" value={`RESOLVED:${id}`} size="sm" variant="outline">
           <CheckCircle2 aria-hidden /> Resolve
+          {about}
         </Button>
       ) : null}
       {status !== 'IGNORED' ? (
-        <Button type="submit" name="status" value={`IGNORED:${id}`} size="sm" variant="ghost" aria-label="Ignore">
+        <Button type="submit" name="status" value={`IGNORED:${id}`} size="sm" variant="ghost">
           <EyeOff aria-hidden /> Ignore
+          {about}
         </Button>
       ) : null}
       {status !== 'OPEN' ? (
-        <Button type="submit" name="status" value={`OPEN:${id}`} size="sm" variant="ghost" aria-label="Reopen">
+        <Button type="submit" name="status" value={`OPEN:${id}`} size="sm" variant="ghost">
           <RotateCcw aria-hidden /> Reopen
+          {about}
         </Button>
       ) : null}
     </span>
@@ -192,7 +198,7 @@ export function FindingsBoard({
                       <span className="text-xs text-muted-foreground">
                         {CATEGORY_LABELS[f.category]} · {f.personasAffected.length} persona{f.personasAffected.length === 1 ? '' : 's'} · {displayPath(f.pageUrl)}
                       </span>
-                      <StatusButtons id={f.id} status={f.status} />
+                      <StatusButtons id={f.id} status={f.status} title={f.title} />
                     </li>
                   ))}
                 </ul>

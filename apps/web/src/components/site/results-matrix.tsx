@@ -73,18 +73,22 @@ export function ResultsMatrix({
                     </td>
                   );
                 }
+                // The persona and journey are added for screen readers around the visible words, so the
+                // link's name still contains them and voice control ("click Completed") matches.
                 const body = (
                   <span className={cn('flex flex-col rounded-md border px-2 py-1.5', confusionTint(cell.avgConfusion), STATUS_STYLE[cell.status])}>
+                    {linkPrefix ? <span className="sr-only">{`${p.name}, ${j.name}: `}</span> : null}
                     <span className="font-medium">{RUN_STATUS_LABELS[cell.status]}</span>
                     <span className="text-xs text-muted-foreground">
                       {cell.avgConfusion == null ? '—' : `Confusion ${cell.avgConfusion.toFixed(1)}/10`}
                     </span>
+                    {linkPrefix ? <span className="sr-only">. Open replay</span> : null}
                   </span>
                 );
                 return (
                   <td key={j.id} className="px-2 py-1.5">
                     {linkPrefix ? (
-                      <Link href={`${linkPrefix}${cell.runId}`} className="block rounded-md hover:opacity-90" aria-label={`${p.name}, ${j.name}: ${RUN_STATUS_LABELS[cell.status]}. Open replay`}>
+                      <Link href={`${linkPrefix}${cell.runId}`} className="block rounded-md hover:opacity-90">
                         {body}
                       </Link>
                     ) : (

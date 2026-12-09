@@ -222,7 +222,7 @@ export default async function WebhooksPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2">
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{VERIFY_SNIPPET}</pre>
+          <pre tabIndex={0} className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">{VERIFY_SNIPPET}</pre>
           <div>
             <CopyButton value={VERIFY_SNIPPET} label="Copy code" />
           </div>

@@ -80,7 +80,7 @@ export function EvidenceDetails({ evidence }: { evidence: Evidence }) {
         <div>
           <dt className="text-xs font-medium text-muted-foreground">HTML</dt>
           <dd>
-            <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{evidence.html}</pre>
+            <pre tabIndex={0} className="mt-1 max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{evidence.html}</pre>
           </dd>
         </div>
       ) : null}
@@ -111,7 +111,7 @@ export function EvidenceDetails({ evidence }: { evidence: Evidence }) {
         <div>
           <dt className="text-xs font-medium text-muted-foreground">Message</dt>
           <dd>
-            <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{evidence.message}</pre>
+            <pre tabIndex={0} className="mt-1 max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{evidence.message}</pre>
           </dd>
         </div>
       ) : null}
