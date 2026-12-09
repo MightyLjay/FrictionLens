@@ -89,9 +89,20 @@ These are decisions made without asking, as spec §1 and §14 require. This list
 - White-label logos can be PNG, JPEG or WebP, up to 512 KB. The type is detected from the file's bytes, not its name.
 - Logos are served publicly with `nosniff` and a sandboxing CSP.
 
+## Onboarding
+
+- **First organization.** A new account has no organization until it adds its first site in the wizard; that step creates one with the user as owner. Its name comes from the user's first name ("Sam's team"), else from a work email domain (`acme-widgets.com` → "Acme Widgets"), else "My team". Webmail domains such as gmail.com are never used. It can be renamed in Settings → Organization.
+- **Where it lives.** `/onboarding` sits outside the `/app` shell, because that layout needs an organization. The step and its records are in the URL (`?step=1..4&siteId=&batchId=`), so a reload or a returning user resumes where they were. Steps 2–4 send the user back to an earlier step when they lack what that step needs.
+- **Demo shop button.** Step 1 offers a one-click "Use the demo shop" next to the form, so someone without a site can reach a first run quickly. If the organization already has the demo shop, the button resumes with it.
+- **Returning users.** Visiting `/onboarding` with sites already added lists them with a "Continue" link. At the plan's site limit it shows the limit instead of the form.
+- **Default selection.** Step 3 pre-selects every journey on the site (the two templates added for its type) and the four Free-plan personas: 8 runs, exactly the Free plan's monthly allowance.
+- **Step 4 run list.** It explains why a run did not succeed (abandoned, blocked, error) but not why one did: a success reason is the raw goal rule, which means nothing to a new user.
+- **Finishing.** "Go to dashboard" sets `Organization.onboardedAt` and opens the site's overview.
+
 ## Repository
 
 - **Line endings.** Text files are stored with LF line endings (`.gitattributes`), which matches Prettier.
+- **No byte-order marks.** `pnpm-workspace.yaml` must not start with a UTF-8 byte-order mark: Turborepo then misses the `packages` key and `pnpm dev` fails on Linux and macOS.
 - **Author email.** Commits use the owner's GitHub noreply address, not a personal email.
 - **Spec copy.** `docs/SPEC.md` is a copy of the build spec. Its author byline was replaced with a neutral source note.
 

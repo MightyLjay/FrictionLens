@@ -1,6 +1,6 @@
 # Handoff: resume here
 
-Last updated **2026-12-09**, at the end of the first build session. Read this first when you pick the project up again.
+Last updated **2026-12-09**, after the second build session (onboarding wizard). Read this first when you pick the project up again.
 
 | File | What it holds |
 | --- | --- |
@@ -11,40 +11,14 @@ Last updated **2026-12-09**, at the end of the first build session. Read this fi
 ## Status
 
 - Phases 0–8 are built.
-- Phase 9 (marketing and onboarding) has started. Phase 10 (hardening, tests, README, DEPLOY.md) has not.
+- Phase 9 (marketing and onboarding) is under way: the onboarding wizard is done; the landing and pricing pages are not. Phase 10 (hardening, tests, README, DEPLOY.md) has not.
 - The code typechecks (`db`, `shared`, `web`, `worker`).
 - There are no automated tests yet.
 - Nothing has run against a real Anthropic key or Stripe test keys.
 
 ## Next steps, in order
 
-### 1. Onboarding wizard at `/onboarding` (fixes a 404 for every new account)
-
-Three places already send users to `/onboarding`, which does not exist yet, so every new account currently hits a 404:
-
-- Sign-up: `apps/web/src/app/(auth)/auth-card.tsx`
-- `requireTenant()`: `apps/web/src/lib/session.ts`
-- The empty dashboard: `apps/web/src/app/app/page.tsx`
-
-What the spec asks for (§8 and §6):
-
-- A 4-step wizard: add the site URL → verify ownership (copy-paste instructions for all 3 methods and a "Check now" button) → choose journeys and personas → run the first test and watch it live.
-- Default personas: Jordan, Margaret, Priya and Sam.
-- Default journeys: "Sign up" and "Reach checkout" for e-commerce sites; "Sign up" and "Log in" for SaaS sites.
-
-Plan:
-
-- **Page.** Create `apps/web/src/app/onboarding/page.tsx` with `?step=1..4&siteId=&batchId=`.
-  - Signed in only: `requireUser('/onboarding')`.
-  - It does not need the `/app` shell.
-- **Organization.** If the user has none yet (`getTenant()` returns null), create one with `createOrganization()` (`packages/db/src/services/organizations.ts`) and set `ORG_COOKIE`.
-- **Step 1.** Reuse `NewSiteForm` (`components/site/new-site-form.tsx`, with its demo-shop shortcut via `demoShopUrl`). Its action should redirect to `?step=2&siteId=…`, not to `/app/sites/[id]/verify`.
-- **Step 2.** Reuse `VerificationPanel` (`components/site/verification-panel.tsx`) with `checkVerificationAction`. Once the site is verified, go on to step 3.
-- **Step 3.** Reuse `RunPicker` (`components/site/run-tests-dialog.tsx`) with hidden fields `trigger=ONBOARDING` and `next=onboarding`. `runTestsNowAction` in `app/app/sites/actions.ts` already redirects to `/onboarding?step=4&siteId=…&batchId=…`.
-- **Step 4.** Show the batch's runs live (`AutoRefresh` from `components/client.tsx` plus a run list or `ResultsMatrix`). Link each run to `/app/runs/[runId]`, then offer "Go to dashboard".
-- **Done when** a new visitor gets from `/` to a first live run in under 5 minutes (the phase 9 acceptance). The demo shop shortcut makes this possible without owning a site.
-
-### 2. Landing page at `/` (currently a 404)
+### 1. Landing page at `/` (currently a 404)
 
 File: `apps/web/src/app/(marketing)/page.tsx`. The marketing layout already links to `#how-it-works`, `#personas` and `#faq`.
 
@@ -83,7 +57,7 @@ Design worked out in the last session:
   - Can I run it in CI? Yes, on Growth and up: GitHub Action, API and webhooks.
 - **No made-up numbers, customer logos or testimonials.**
 
-### 3. Pricing page at `/pricing`
+### 2. Pricing page at `/pricing`
 
 File: `apps/web/src/app/(marketing)/pricing/page.tsx`.
 
@@ -94,7 +68,7 @@ File: `apps/web/src/app/(marketing)/pricing/page.tsx`.
 - Buttons: signed-out visitors go to `/signup`; signed-in users go to `/app/settings/billing`, which already has the Stripe Checkout buttons.
 - Without Stripe keys, say that billing is not configured, as the billing page does.
 
-### 4. Error pages
+### 3. Error pages
 
 Add:
 
@@ -105,13 +79,13 @@ Add:
 
 Next.js 16.5 is newer than most references. Check the bundled docs in `node_modules/next/dist/docs/` first (`apps/web/AGENTS.md`, which `next dev` generates, says the same).
 
-### 5. Sentry
+### 4. Sentry
 
 - **Web:** `@sentry/nextjs` is already a dependency of `apps/web`. Add the instrumentation files and start Sentry only when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set.
 - **Worker:** add `@sentry/node` the same way.
 - Check the Next.js docs for the current instrumentation file names.
 
-### 6. Phase 10: hardening
+### 5. Phase 10: hardening
 
 - **Rate limits** on public forms: magic-link requests, sign-up and invitations. The API already uses a `rateLimit()` helper.
 - **Retention.** Confirm `apps/worker/src/maintenance.ts` deletes media after 90 days (30 on Free).
@@ -128,7 +102,7 @@ Next.js 16.5 is newer than most references. Check the bundled docs in `node_modu
 - **Health endpoints** already exist: `/api/health` on the web app and `/health` on the worker (port 3003).
 - **Finish** with `pnpm typecheck`, `pnpm lint` and `pnpm test`, then go through the §14 checklist.
 
-### 7. Acceptance runs that need keys
+### 6. Acceptance runs that need keys
 
 These could not be run in the build session:
 
@@ -171,13 +145,17 @@ These are safe to delete when you are done on that machine:
 
 ## Where the last session stopped
 
-- **Files touched last:**
-  - `apps/web/src/lib/plans.ts` (new: shared plan copy).
-  - `apps/web/src/app/app/settings/billing/page.tsx` (now uses it).
-  - `apps/web/src/app/globals.css` (animations and reduced motion).
-  - These docs.
-- **Checks:** the web typecheck was clean after those changes. The lint result is in [PROGRESS.md](PROGRESS.md) under phase 9.
-- **`apps/web/AGENTS.md`** was generated by `next dev` (Next.js 16.5 writes it for coding agents). It is committed on purpose.
+- **Built:** the onboarding wizard.
+  - `apps/web/src/app/onboarding/page.tsx` (the four steps) and `actions.ts` (creates the organization for a new account, adds the site or the demo shop, checks ownership, finishes).
+  - `apps/web/src/components/onboarding/stepper.tsx` and `demo-shop-button.tsx`.
+  - It reuses `NewSiteForm`, `VerificationPanel`, `RunPicker`, `ResultsMatrix` and `runTestsNowAction` unchanged.
+- **Checks:** web typecheck and lint clean; the whole flow was run in a browser with a new account (details under phase 9 in [PROGRESS.md](PROGRESS.md)).
+- **Also fixed:** `pnpm-workspace.yaml` started with a byte-order mark, which broke `pnpm dev` on Linux and macOS.
+- **Running it in a Linux cloud container** (what the second session used):
+  - `pnpm services` refuses to run as root, because PostgreSQL does. Use a system PostgreSQL run as the `postgres` user instead, with the same user, password and database as `DATABASE_URL`.
+  - If `pnpm browsers:install` cannot download Chromium, point `PLAYWRIGHT_BROWSERS_PATH` at a folder that links the expected revision names to an installed Chromium.
+  - To watch runs without an API key, start the worker with `LLM_PROVIDER=replay`. It only knows the demo shop.
+- **`apps/web/AGENTS.md` and `apps/demo-shop/AGENTS.md`** were generated by `next dev` (Next.js 16.5 writes them for coding agents). They are committed on purpose.
 
 ## Repository
 
@@ -202,4 +180,4 @@ git clone https://github.com/MightyLjay/FrictionLens.git
 
 ## Prompt to paste next time
 
-> Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (the onboarding wizard), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.
+> Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (the landing page), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.

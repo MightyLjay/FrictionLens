@@ -8,7 +8,7 @@ AI personas test your website in a real browser and show you where customers get
 
 Personas are simulations, so confirm important findings with real users.
 
-> **Status: work in progress.** Phases 0–8 of the build plan are built. Next are the landing page, the pricing page and the onboarding wizard. [HANDOFF.md](HANDOFF.md) has the details and the next steps.
+> **Status: work in progress.** Phases 0–8 of the build plan are built, and so is the onboarding wizard. Next are the landing page and the pricing page. [HANDOFF.md](HANDOFF.md) has the details and the next steps.
 
 ## What's inside
 

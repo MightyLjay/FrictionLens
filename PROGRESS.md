@@ -125,12 +125,17 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - `/sample-report`.
   - Shared plan copy in `apps/web/src/lib/plans.ts`, used by billing settings and later by `/` and `/pricing`.
   - Fade and progress animations in `globals.css`. They switch off for people who prefer reduced motion.
+  - **Onboarding wizard `/onboarding`** (`apps/web/src/app/onboarding/`). Four steps: add the site (or "Use the demo shop" in one click) → verify ownership → pick journeys and personas → watch the runs live, then "Go to dashboard". It creates the organization for a new account, resumes from the URL, and guards each step. New accounts no longer land on a 404.
 - **Not done:**
   - Landing page `/` (it returns 404 for now).
   - Pricing page `/pricing`.
-  - **Onboarding wizard `/onboarding`.** Sign-up and `requireTenant()` redirect there, so a new account currently lands on a 404. This is the first thing to build.
-- **Verified (2026-12-09):** web typecheck and web lint (`eslint src --max-warnings=0`) are both clean after these changes.
-- The plan for each item is in [HANDOFF.md](HANDOFF.md).
+- **Verified (2026-12-09, onboarding):**
+  - Web typecheck and web lint (`eslint src --max-warnings=0`) are clean.
+  - In a real browser against the local app, with the worker on `LLM_PROVIDER=replay`: a brand-new email signed up, landed on `/onboarding`, used the demo shop, verified it, and started 8 runs. The first runs were live 10 seconds after following the sign-up link; all 8 finished after 2 min 14 s, and "Go to dashboard" opened the site overview.
+  - axe-core found no serious or critical violations on any of the four steps. Step 1 does not scroll sideways at 375 px.
+  - A second new account: `/app` and later steps redirect to step 1 until a site exists; an invalid URL shows a field error; a typed URL goes on to step 2; step 4 before verifying goes back to step 2; returning to `/onboarding` offers "Continue" and shows the Free plan's 1-site limit.
+  - Not verified: the landing-page-to-first-run path of the phase 9 acceptance, because the landing page does not exist yet.
+- The plan for the remaining items is in [HANDOFF.md](HANDOFF.md).
 
 ## Phase 10: Hardening (not started)
 
