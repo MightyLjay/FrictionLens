@@ -11,7 +11,7 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 
 ## Status
 
-- All phases (0–10) are built. The work is on a feature branch; it has not been merged into `main`.
+- All phases (0–10) and the live demo mode are built. The work was merged into `main` on 2026-12-10; the Hugging Face Space builds `main`.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF).
 - What is left needs real accounts and keys, or Docker. See "Definition of done (spec §14)" below.
 - **Live demo:** `DEMO_MODE` and `deploy/huggingface/` put a one-click sandbox demo on a free Hugging Face Space (DEPLOY.md → "Live demo"). Tested locally with production builds; the container image itself has not been built (no Docker here), so the first Space build is its first real build.
