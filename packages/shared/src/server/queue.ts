@@ -14,7 +14,6 @@ import {
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import type { SuccessCriteria } from '../criteria';
-import type { WebhookEvent } from '../enums';
 import { env } from './env';
 
 export const QUEUE_SCHEMA = 'bullmq';

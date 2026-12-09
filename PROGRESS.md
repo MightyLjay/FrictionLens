@@ -118,7 +118,7 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
 - `/admin`: internal page with cost per run, margin by plan and worker health. Only `ADMIN_EMAILS` can open it.
 - **Not verified:** a real test-mode checkout. No Stripe keys were available.
 
-## Phase 9: Marketing and onboarding (in progress)
+## Phase 9: Marketing and onboarding (done)
 
 - **Done:**
   - Marketing layout (header, footer, mobile menu) and the `/docs/api` page.
@@ -126,16 +126,19 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - Shared plan copy in `apps/web/src/lib/plans.ts`, used by billing settings and later by `/` and `/pricing`.
   - Fade and progress animations in `globals.css`. They switch off for people who prefer reduced motion.
   - **Onboarding wizard `/onboarding`** (`apps/web/src/app/onboarding/`). Four steps: add the site (or "Use the demo shop" in one click) → verify ownership → pick journeys and personas → watch the runs live, then "Go to dashboard". It creates the organization for a new account, resumes from the URL, and guards each step. New accounts no longer land on a 404.
-- **Not done:**
-  - Landing page `/` (it returns 404 for now).
-  - Pricing page `/pricing`.
+  - **Landing page `/`.** It has a headline, an animated replay of a real demo-shop run, how it works in three steps, cards for the six built-in personas, the sample report, a pricing teaser, an FAQ and a call to action. The replay (`lib/marketing.ts`, `components/marketing/hero-replay.tsx`) picks the demo organization's most confusing finished run, preferring a desktop persona, and shows up to 8 frames that always include the most confusing moment. It advances every 4 s, pauses on hover or focus, and starts paused for people who prefer reduced motion. Without demo data it shows how to create it.
+  - **Pricing page `/pricing`.** A monthly/annual switch (`?interval=year`), four plan cards, a comparison table and a short FAQ, all from `PLAN_LIMITS`. Buttons go to `/signup` when signed out and to billing settings when signed in. Without Stripe keys it says paid plans cannot be bought yet.
+  - **Error pages.** `not-found.tsx`, `error.tsx` and `global-error.tsx` at the root, plus `not-found.tsx` and `error.tsx` inside `/app`, which keep the sidebar. Server errors show their digest as a reference.
 - **Verified (2026-12-09, onboarding):**
   - Web typecheck and web lint (`eslint src --max-warnings=0`) are clean.
   - In a real browser against the local app, with the worker on `LLM_PROVIDER=replay`: a brand-new email signed up, landed on `/onboarding`, used the demo shop, verified it, and started 8 runs. The first runs were live 10 seconds after following the sign-up link; all 8 finished after 2 min 14 s, and "Go to dashboard" opened the site overview.
   - axe-core found no serious or critical violations on any of the four steps. Step 1 does not scroll sideways at 375 px.
   - A second new account: `/app` and later steps redirect to step 1 until a site exists; an invalid URL shows a field error; a typed URL goes on to step 2; step 4 before verifying goes back to step 2; returning to `/onboarding` offers "Continue" and shows the Free plan's 1-site limit.
-  - Not verified: the landing-page-to-first-run path of the phase 9 acceptance, because the landing page does not exist yet.
-- The plan for the remaining items is in [HANDOFF.md](HANDOFF.md).
+- **Verified (2026-12-09, landing, pricing and error pages, and a full QA pass):**
+  - `pnpm typecheck` and `pnpm lint` pass for every package. `pnpm test` fails because no tests exist yet (phase 10).
+  - Landing page → "Test your site free" → sign-up link → `/onboarding` → demo shop → step 2, in a browser. Together with the onboarding check above, this covers the phase 9 acceptance path.
+  - `/`, `/pricing` (both intervals), a 404, a thrown server error, and a 404 and an error inside `/app`: no axe serious or critical violations in light, dark or iPhone 13 emulation, no sideways scrolling at 390 px, and no React warnings.
+  - Every dashboard feature was exercised in a browser, and the REST API was exercised with a real key, including tenant isolation. The list is under "Where the last session stopped" in [HANDOFF.md](HANDOFF.md). Bugs found were fixed: contrast, narrow-screen overflow, accessible names and the theme-script warning.
 
 ## Phase 10: Hardening (not started)
 

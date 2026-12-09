@@ -1,6 +1,6 @@
 // Small helpers shared by the services.
 import type { Prisma } from '../generated/prisma/client';
-import { prisma, type TxClient } from '../index';
+import type { prisma, TxClient } from '../index';
 
 export type Db = typeof prisma | TxClient;
 

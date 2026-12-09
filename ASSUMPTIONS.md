@@ -99,6 +99,14 @@ These are decisions made without asking, as spec §1 and §14 require. This list
 - **Step 4 run list.** It explains why a run did not succeed (abandoned, blocked, error) but not why one did: a success reason is the raw goal rule, which means nothing to a new user.
 - **Finishing.** "Go to dashboard" sets `Organization.onboardedAt` and opens the site's overview.
 
+## Marketing pages
+
+- **Hero replay.** The landing page shows a real run of the bundled demo shop, never a mock-up. It is the demo organization's finished run with the highest peak confusion, preferring a desktop persona because phone screenshots crop badly at hero size. Screenshot URLs are signed and short-lived, so `/` renders per request.
+- **No invented proof.** The marketing pages have no customer logos, testimonials or usage numbers. Every limit and price comes from `PLAN_LIMITS`, and every FAQ answer matches what the code does.
+- **Pricing without Stripe.** `/pricing` still shows prices when billing is not configured, with a notice that paid plans cannot be bought on this server yet. The billing settings page keeps the technical explanation for admins.
+- **Error pages.** Errors inside `/app` keep the dashboard shell, so people can move on. Server errors show only Next.js's digest as a reference, never the message.
+- **Wide tables.** `Table` takes an optional `scrollLabel`. With it, the scrolling wrapper becomes a labelled, focusable region, so keyboard users can scroll a table that has no links of its own (the pricing comparison on a phone).
+
 ## Repository
 
 - **Line endings.** Text files are stored with LF line endings (`.gitattributes`), which matches Prettier.

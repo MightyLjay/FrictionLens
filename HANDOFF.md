@@ -11,81 +11,21 @@ Last updated **2026-12-09**, after the second build session (onboarding wizard).
 ## Status
 
 - Phases 0–8 are built.
-- Phase 9 (marketing and onboarding) is under way: the onboarding wizard is done; the landing and pricing pages are not. Phase 10 (hardening, tests, README, DEPLOY.md) has not.
-- The code typechecks (`db`, `shared`, `web`, `worker`).
+- Phase 9 (marketing and onboarding) is built: the onboarding wizard, the landing page `/`, the pricing page `/pricing` and the error pages.
+- Phase 10 (hardening, tests, README, DEPLOY.md) has not started.
+- `pnpm typecheck` and `pnpm lint` pass for every package.
 - There are no automated tests yet.
 - Nothing has run against a real Anthropic key or Stripe test keys.
 
 ## Next steps, in order
 
-### 1. Landing page at `/` (currently a 404)
-
-File: `apps/web/src/app/(marketing)/page.tsx`. The marketing layout already links to `#how-it-works`, `#personas` and `#faq`.
-
-The spec (§8) asks for: a headline, an animated replay from the demo shop, persona cards, how it works in 3 steps, the sample report, pricing, an FAQ and a call to action.
-
-Design worked out in the last session:
-
-- **`apps/web/src/lib/marketing.ts` → `loadHeroReplay()`.**
-  1. Find the demo organization: the membership of `DEMO_OWNER_EMAIL`.
-  2. Pick its finished run with the highest `maxConfusion`. Prefer a desktop persona, because phone screenshots crop badly at hero size.
-  3. Call the existing `loadReplay()` from `lib/replay.ts`. It already signs screenshot URLs, masks secrets and writes the action captions.
-  4. Keep up to 8 screenshot steps, spread evenly, always including the first and the last.
-  5. Return `null` if the demo seed has not run. The local database already has 19 demo runs with 160 screenshots.
-- **`apps/web/src/components/marketing/hero-replay.tsx`** (client component).
-  - What it shows:
-    - A browser-style frame showing the page path.
-    - `HighlightedScreenshot`, which outlines the element the persona clicked.
-    - The persona's thought as a quote, the action caption and `ConfusionBadge`.
-    - Step buttons at least 24 px tall, and a play/pause button.
-  - Playback:
-    - Moves to the next step every ~4 s and pauses on hover or focus.
-    - Starts paused when the visitor prefers reduced motion. Read the preference with `useSyncExternalStore`, with a server snapshot of "reduced".
-  - Animation: the progress bar uses the `fl-progress` keyframes and the frames fade in with `animate-fade-in`. Both are already in `globals.css`.
-- **Fallback** when there is no demo data: an empty state that points to `pnpm seed:demo`, using the same wording as `/sample-report`.
-- **Hero copy.** Keep it true to the built-in personas. Suggested headline: "Find where customers get stuck, before they leave." Then name three personas: a 72-year-old with low vision, a keyboard-only user, and a shopper on a budget phone over slow 3G.
-- **Persona cards.** Build them from `BUILT_IN_PERSONAS` with `PersonaAvatar`, the tagline, `describeDevice`, `NETWORK_LABELS`, `INPUT_MODE_LABELS` and the traits. Mark the four Free-plan personas.
-- **Pricing teaser.** Use `PLAN_LIMITS`, plus `planFeatures()` and `PLAN_BLURBS` from `lib/plans.ts`, and link to `/pricing`.
-- **FAQ** in `<details>` elements. All answers are in the spec:
-  - Are the personas real people?
-  - Will it buy things or overload my site? It stops before payment, uses test cards only on STAGING sites, runs at most 3 at once per site and 1 page load per second, and identifies itself as `FrictionLensBot`.
-  - Why do I have to verify my site?
-  - What about CAPTCHAs? They are never bypassed: the run ends BLOCKED and the owner is told how to allowlist the tester.
-  - What is a run? One persona trying one journey.
-  - How accurate is "revenue at risk"? It is an estimate, and the formula is shown.
-  - How long is data kept? 90 days (30 on Free), and saved logins are encrypted.
-  - Can I run it in CI? Yes, on Growth and up: GitHub Action, API and webhooks.
-- **No made-up numbers, customer logos or testimonials.**
-
-### 2. Pricing page at `/pricing`
-
-File: `apps/web/src/app/(marketing)/pricing/page.tsx`.
-
-- Content:
-  - A monthly/annual switch (`?interval=year`).
-  - Four plan cards from `PLAN_LIMITS` and `planFeatures()`.
-  - A comparison table and a short FAQ about runs.
-- Buttons: signed-out visitors go to `/signup`; signed-in users go to `/app/settings/billing`, which already has the Stripe Checkout buttons.
-- Without Stripe keys, say that billing is not configured, as the billing page does.
-
-### 3. Error pages
-
-Add:
-
-- `apps/web/src/app/not-found.tsx`
-- `error.tsx` (client component)
-- `global-error.tsx`
-- `app/app/error.tsx` inside the dashboard shell
-
-Next.js 16.5 is newer than most references. Check the bundled docs in `node_modules/next/dist/docs/` first (`apps/web/AGENTS.md`, which `next dev` generates, says the same).
-
-### 4. Sentry
+### 1. Sentry
 
 - **Web:** `@sentry/nextjs` is already a dependency of `apps/web`. Add the instrumentation files and start Sentry only when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set.
 - **Worker:** add `@sentry/node` the same way.
 - Check the Next.js docs for the current instrumentation file names.
 
-### 5. Phase 10: hardening
+### 2. Phase 10: hardening
 
 - **Rate limits** on public forms: magic-link requests, sign-up and invitations. The API already uses a `rateLimit()` helper.
 - **Retention.** Confirm `apps/worker/src/maintenance.ts` deletes media after 90 days (30 on Free).
@@ -102,13 +42,13 @@ Next.js 16.5 is newer than most references. Check the bundled docs in `node_modu
 - **Health endpoints** already exist: `/api/health` on the web app and `/health` on the worker (port 3003).
 - **Finish** with `pnpm typecheck`, `pnpm lint` and `pnpm test`, then go through the §14 checklist.
 
-### 6. Acceptance runs that need keys
+### 3. Acceptance runs that need keys
 
 These could not be run in the build session:
 
 - **AI (phases 2, 3 and 7).** Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Run `pnpm seed:demo --real` and then `pnpm flaws:check`. The goal is at least 6 of 8 flaws found, and the keyboard-only persona failing checkout.
 - **Stripe (phase 8).** Put test keys in `.env` and run `pnpm db:seed` to create the prices. Forward webhooks with the Stripe CLI to `localhost:3000/api/stripe/webhook`, upgrade in `/app/settings/billing`, and check that the run limit changes.
-- **API and webhooks (phase 7).** Create an API key and a webhook to an endpoint you control. Then `POST /api/v1/sites/{siteId}/batches` and check that a signed webhook arrives when the batch finishes.
+- **API and webhooks (phase 7).** Mostly checked locally in the third session (see "Where the last session stopped"). Still to check: that a signed `batch.completed` webhook arrives when an API-started batch finishes.
 
 ## Running it locally
 
@@ -145,13 +85,39 @@ These are safe to delete when you are done on that machine:
 
 ## Where the last session stopped
 
-- **Built:** the onboarding wizard.
-  - `apps/web/src/app/onboarding/page.tsx` (the four steps) and `actions.ts` (creates the organization for a new account, adds the site or the demo shop, checks ownership, finishes).
-  - `apps/web/src/components/onboarding/stepper.tsx` and `demo-shop-button.tsx`.
-  - It reuses `NewSiteForm`, `VerificationPanel`, `RunPicker`, `ResultsMatrix` and `runTestsNowAction` unchanged.
-- **Checks:** web typecheck and lint clean; the whole flow was run in a browser with a new account (details under phase 9 in [PROGRESS.md](PROGRESS.md)).
-- **Also fixed:** `pnpm-workspace.yaml` started with a byte-order mark, which broke `pnpm dev` on Linux and macOS.
-- **Running it in a Linux cloud container** (what the second session used):
+The third session (a Linux cloud container) tested every page and action in a browser, fixed what it found, and finished phase 9.
+
+- **Built:**
+  - Landing page: `apps/web/src/app/(marketing)/page.tsx`, with `lib/marketing.ts` (`loadHeroReplay()`) and `components/marketing/hero-replay.tsx`.
+  - Pricing page: `apps/web/src/app/(marketing)/pricing/page.tsx`.
+  - Error pages: `app/not-found.tsx`, `app/error.tsx`, `app/global-error.tsx`, plus `app/app/not-found.tsx` and `app/app/error.tsx`, which keep the dashboard sidebar.
+- **Fixed:**
+  - Light-theme colors for destructive, high and medium severity, and success text now pass contrast.
+  - Pages no longer overflow at 375–390 px. Grid children get `min-width: 0`, and scroll containers are positioned so screen-reader-only text cannot widen the page.
+  - Results matrix, findings board, persona badges and scrollable code blocks now pass axe (accessible names include the visible text, list items are in lists, and scroll areas are focusable).
+  - The root layout's theme script now uses `components/inline-script.tsx` (the Next.js pattern), so React no longer warns about a `<script>` tag when an error page or 404 renders.
+  - Two lint errors in `packages/shared` and `packages/db`.
+- **Tested in a browser and found working:**
+  - Sign-up and onboarding.
+  - Runs, live view, replay and retry.
+  - Findings: board, bulk actions, filters and CSV export.
+  - Reports: PDF and share link.
+  - Journeys, personas and schedules: create, edit, archive, pause and delete.
+  - Site settings.
+  - Organization settings: rename and branding logo.
+  - Invitations: email, then accept as a new user.
+  - Member role limits, role change and removal.
+  - API keys: create and revoke.
+  - Webhooks: create, signed test delivery and secret rotation.
+  - Test credentials (stored encrypted), allowlist token regeneration, admin page and sign-out.
+- **REST API checked with a real key:**
+  - 401 without a key, or with a bad or revoked key.
+  - Findings list with filters and rate-limit headers.
+  - PATCH a finding.
+  - Start a batch and read it back.
+  - 400 with field errors for bad input or bad JSON.
+  - 404 for other organizations' sites, findings and batches.
+- **Running it in a Linux cloud container:**
   - `pnpm services` refuses to run as root, because PostgreSQL does. Use a system PostgreSQL run as the `postgres` user instead, with the same user, password and database as `DATABASE_URL`.
   - If `pnpm browsers:install` cannot download Chromium, point `PLAYWRIGHT_BROWSERS_PATH` at a folder that links the expected revision names to an installed Chromium.
   - To watch runs without an API key, start the worker with `LLM_PROVIDER=replay`. It only knows the demo shop.
@@ -180,4 +146,4 @@ git clone https://github.com/MightyLjay/FrictionLens.git
 
 ## Prompt to paste next time
 
-> Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (the landing page), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.
+> Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (Sentry), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.
