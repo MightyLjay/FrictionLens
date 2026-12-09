@@ -8,7 +8,7 @@ import { assertSafeTarget, isNavigationAllowed, isPrivateIp, isVerifiedHost, pri
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type { FailedRequest, RunConfig } from '../types';
 import { startEgressProxy, type EgressProxy } from './egress-proxy';
-import { initScript } from './page-scripts';
+import { initScript, MUTATIONS_SCRIPT } from './page-scripts';
 
 let sharedBrowser: Browser | null = null;
 let launching: Promise<Browser> | null = null;
@@ -86,6 +86,11 @@ function emptyEvents(): SessionEvents {
 }
 
 const MIN_NAVIGATION_INTERVAL_MS = 1000;
+/** settle(): the page counts as settled once no request is open and the DOM has not changed for this long. */
+const QUIET_MS = 400;
+const SETTLE_MAX_MS = 6000;
+/** Requests open longer than this (streams, long polling, analytics beacons) no longer hold settle() back. */
+const LONG_REQUEST_MS = 4000;
 
 export class BrowserSession {
   page!: Page;
@@ -94,6 +99,8 @@ export class BrowserSession {
   private lastNavigationAt = 0;
   private readonly safeHosts = new Map<string, boolean>();
   private videoPaths: string[] = [];
+  /** Requests in flight in this context, with their start time. */
+  private readonly inflight = new Map<object, number>();
   readonly scope: SiteDomainScope;
   readonly startUrl: string;
 
@@ -178,6 +185,17 @@ export class BrowserSession {
       }
       return route.continue();
     });
+
+    // Track open requests so settle() also waits for client-side navigations and form posts,
+    // which load-state waits do not see once the document has loaded.
+    context.on('request', (request) => {
+      this.inflight.set(request, Date.now());
+    });
+    const done = (request: object) => {
+      this.inflight.delete(request);
+    };
+    context.on('requestfinished', done);
+    context.on('requestfailed', done);
 
     context.on('page', (p) => {
       if (!this.page || p === this.page) return;
@@ -293,6 +311,30 @@ export class BrowserSession {
   async settle(): Promise<void> {
     await this.page.waitForLoadState('domcontentloaded', { timeout: 15_000 }).catch(() => undefined);
     await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+    // After a click, a single-page app may still be fetching and rendering the next view even
+    // though the document's load states fired long ago. Wait until no request is open and the
+    // DOM and URL have stopped changing.
+    const deadline = Date.now() + SETTLE_MAX_MS;
+    let last = await this.quietSignature();
+    let quietSince = Date.now();
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+      const now = Date.now();
+      const busy = [...this.inflight.values()].some((started) => now - started < LONG_REQUEST_MS);
+      const sig = await this.quietSignature();
+      if (busy || sig !== last) {
+        last = sig;
+        quietSince = now;
+        continue;
+      }
+      if (now - quietSince >= QUIET_MS) return;
+    }
+  }
+
+  private async quietSignature(): Promise<string> {
+    const page = this.page;
+    const mutations = await page.evaluate(`(${MUTATIONS_SCRIPT})()`).catch(() => -1);
+    return `${page.url()}|${String(mutations)}`;
   }
 
   /** Events since the previous call. */

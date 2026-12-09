@@ -10,7 +10,7 @@
     "seed:demo": "tsx --env-file-if-exists=../../.env src/cli/seed-demo.ts",
     "flaws:check": "tsx --env-file-if-exists=../../.env src/cli/flaws-check.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src",
+    "lint": "eslint src test",
     "test": "vitest run"
   },
   "dependencies": {

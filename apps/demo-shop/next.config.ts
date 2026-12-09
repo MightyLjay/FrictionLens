@@ -8,6 +8,8 @@ const rootEnv = path.join(repoRoot, '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
+  // Tests run their own server next to `pnpm dev`; a separate build folder avoids the dev lock.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
   outputFileTracingRoot: repoRoot,

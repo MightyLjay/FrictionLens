@@ -79,7 +79,9 @@ async function axeFindings(page: Page, ctx: Ctx): Promise<RawFinding[]> {
   if (!ctx.state.axeEnabled) return [];
   let results;
   try {
-    results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    // Legacy mode runs axe inside the page. The default mode opens a blank tab for every scan,
+    // which the session treats as a popup and which leaves the tested page in the background.
+    results = await new AxeBuilder({ page }).withTags(AXE_TAGS).setLegacyMode(true).analyze();
   } catch {
     return [];
   }
