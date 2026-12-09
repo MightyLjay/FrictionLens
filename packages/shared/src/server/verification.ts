@@ -1,5 +1,6 @@
 // Site ownership verification (section 6): DNS TXT, a meta tag or a file under /.well-known.
 import { resolveTxt } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { BOT_UA_SUFFIX } from '../personas';
 import { assertSafeTarget, hostMatchesPattern } from './url-safety';
 
@@ -92,7 +93,8 @@ export async function checkSiteVerification(
   const base = new URL(opts.baseUrl);
 
   // 1. DNS TXT on the host, or on the wildcard's parent domain.
-  const dnsHosts = [base.hostname];
+  // An IP address has no DNS records to check (and looking one up only waits for a timeout).
+  const dnsHosts = isIP(base.hostname.replace(/^\[|\]$/g, '')) ? [] : [base.hostname];
   // The wildcard only counts when it covers the site's own host: proof on attacker.com must not
   // verify a site on victim.com.
   if (opts.wildcard?.startsWith('*.') && hostMatchesPattern(base.hostname, opts.wildcard)) dnsHosts.unshift(opts.wildcard.slice(2));

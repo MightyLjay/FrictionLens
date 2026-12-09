@@ -177,7 +177,9 @@ export class BrowserSession {
         const wait = this.lastNavigationAt + MIN_NAVIGATION_INTERVAL_MS - Date.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         this.lastNavigationAt = Date.now();
-      } else if (parsed && !config.allowPrivateTargets && isPrivateLiteral(parsed.hostname)) {
+      } else if (parsed && !config.allowPrivateTargets && isPrivateLiteral(parsed.hostname) && !trustedOrigins().includes(parsed.origin)) {
+        // Subresources on private addresses are blocked, except the configured demo shop's own
+        // (on the live demo it runs at 127.0.0.1, and its pages need their CSS and scripts).
         return route.abort('blockedbyclient');
       }
       if (token && parsed && (parsed.hostname === siteHost || isVerifiedHost(parsed.hostname, this.scope))) {

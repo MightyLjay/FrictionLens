@@ -9,7 +9,7 @@ import { notFound, redirect } from 'next/navigation';
 import { prisma, scoped, type Site } from '@fl/db';
 import { currentUsage, workerStatus } from '@fl/db/services';
 import { PLAN_LIMITS, isRunFinished } from '@fl/shared';
-import { env, isDemoShopUrl, verificationInstructions } from '@fl/shared/server';
+import { demoMode, env, isDemoShopUrl, verificationInstructions } from '@fl/shared/server';
 import { RunStatusBadge } from '@/components/badges';
 import { AutoRefresh, SubmitButton } from '@/components/client';
 import { Logo, Notice } from '@/components/common';
@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getSite, personaOptions, siteJourneys } from '@/lib/data';
 import { personaTagline, toPickPersonas } from '@/lib/personas';
-import { getTenant, requireUser, type Tenant } from '@/lib/session';
+import { accountLabel, getTenant, requireUser, type Tenant } from '@/lib/session';
 import { signOutAction } from '../(auth)/actions';
 import { runTestsNowAction } from '../app/sites/actions';
 import { addDemoShopAction, checkOnboardingVerificationAction, createOnboardingSiteAction, finishOnboardingAction } from './actions';
@@ -59,7 +59,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Logo />
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="hidden truncate sm:inline">{user.email}</span>
+            <span className="hidden truncate sm:inline">{accountLabel(user)}</span>
             {tenant ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href="/app">
@@ -98,6 +98,8 @@ function StepHeading({ title, children }: { title: string; children: React.React
 
 async function StepAddSite({ tenant }: { tenant: Tenant | null }) {
   const demoShopUrl = env().DEMO_SHOP_URL || null;
+  // The live demo tests the demo shop only (createSite refuses other sites there).
+  const demo = demoMode();
   const sites = tenant ? await prisma.site.findMany({ where: scoped(tenant.ctx), orderBy: { createdAt: 'asc' }, select: { id: true, name: true, baseUrl: true, verifiedAt: true } }) : [];
   const limit = tenant ? PLAN_LIMITS[tenant.org.plan] : null;
   const atLimit = !!limit && sites.length >= limit.sites;
@@ -105,7 +107,9 @@ async function StepAddSite({ tenant }: { tenant: Tenant | null }) {
   return (
     <>
       <StepHeading title="Which site should the personas test?">
-        Give us the home page. Next you will prove you own it, then pick what to test. It takes about five minutes.
+        {demo
+          ? 'Add the demo shop, let FrictionLens check it, then pick which personas try which journeys. It takes about two minutes.'
+          : 'Give us the home page. Next you will prove you own it, then pick what to test. It takes about five minutes.'}
       </StepHeading>
       {sites.length ? (
         <Card>
@@ -145,6 +149,7 @@ async function StepAddSite({ tenant }: { tenant: Tenant | null }) {
         </Notice>
       ) : (
         <div className="grid gap-6 lg:grid-cols-5">
+          {demo ? null : (
           <Card className="lg:col-span-3">
             <CardHeader>
               <CardTitle as="h2">{sites.length ? 'Add another site' : 'Your site'}</CardTitle>
@@ -154,12 +159,15 @@ async function StepAddSite({ tenant }: { tenant: Tenant | null }) {
               <NewSiteForm action={createOnboardingSiteAction} submitLabel="Add site and continue" />
             </CardContent>
           </Card>
+          )}
           {demoShopUrl ? (
-            <Card className="lg:col-span-2">
+            <Card className={demo ? 'lg:col-span-3' : 'lg:col-span-2'}>
               <CardHeader>
-                <CardTitle as="h2">Just trying it out?</CardTitle>
+                <CardTitle as="h2">{demo ? 'Test the demo shop' : 'Just trying it out?'}</CardTitle>
                 <CardDescription>
-                  Use Pinecrest, the bundled demo shop. It has eight usability problems planted on purpose, and its ownership check passes straight away.
+                  {demo
+                    ? 'The live demo tests Pinecrest, a bundled demo shop with eight usability problems planted on purpose. Its ownership check passes straight away. To test your own site, run FrictionLens yourself.'
+                    : 'Use Pinecrest, the bundled demo shop. It has eight usability problems planted on purpose, and its ownership check passes straight away.'}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -212,11 +220,17 @@ async function StepPickTests({ site, tenant }: { site: Site; tenant: Tenant }) {
       {usage.blocked ? (
         <Notice
           tone="danger"
-          title={`You have used all ${usage.limit} runs this period.`}
+          title={demoMode() ? `This sandbox has used its ${usage.limit} runs.` : `You have used all ${usage.limit} runs this period.`}
           action={
-            <Button asChild size="sm">
-              <Link href="/app/settings/billing">Upgrade</Link>
-            </Button>
+            demoMode() ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/sample-report">Sample report</Link>
+              </Button>
+            ) : (
+              <Button asChild size="sm">
+                <Link href="/app/settings/billing">Upgrade</Link>
+              </Button>
+            )
           }
         />
       ) : null}

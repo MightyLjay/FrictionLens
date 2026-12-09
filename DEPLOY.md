@@ -13,6 +13,35 @@ FrictionLens runs as three pieces plus managed services:
 
 The web app never runs a browser. Everything slow happens in the worker, which scales horizontally: add more worker containers to run more tests at once.
 
+For a public portfolio demo instead of a real service, see [Live demo](#live-demo-hugging-face-spaces) below: everything in one free container.
+
+## Live demo (Hugging Face Spaces)
+
+`deploy/huggingface/` holds a one-container demo for a free Hugging Face Space (CPU basic: 2 vCPU, 16 GB RAM). The container runs PostgreSQL, the demo shop, the worker and the web app, with `DEMO_MODE=1`:
+
+- **Try the live demo** signs a visitor in to a new throwaway account. No email, password or card.
+- Visitors go through onboarding on the Free plan (8 runs, 4 personas). The demo shop is the only site they can add; any other URL is refused.
+- The AI's answers are replayed from a recording (`LLM_PROVIDER=replay`), so runs cost nothing and need no API key.
+- Sandboxes are deleted after `DEMO_SANDBOX_HOURS` (24), with their screenshots and videos. One network can start 5 sandboxes an hour, and the whole demo 200 an hour.
+- On start, the container also records the sample report behind "See a sample report" (about 3 minutes).
+- Nothing is kept between starts: a restart is a reset. A free Space sleeps after two days without visitors and takes a few minutes to wake.
+
+Never set `DEMO_MODE` on a real deployment: it lets anyone create an account without an email address.
+
+### Put it online
+
+1. Make sure the branch the Space builds has this code. It builds `main` unless you set the `FL_REF` variable (step 4).
+2. Create a free account at [huggingface.co](https://huggingface.co).
+3. Create a Space at [huggingface.co/new-space](https://huggingface.co/new-space): name `frictionlens`, SDK **Docker** with the **Blank** template, hardware **CPU basic (free)**, visibility **Public**.
+4. In the Space's **Files** tab, upload `deploy/huggingface/Dockerfile` and `deploy/huggingface/README.md`, replacing the README the Space started with. Optional, under **Settings → Variables and secrets**:
+   - `FL_REF` (variable): a branch or tag other than `main`.
+   - `LLM_PROVIDER=anthropic` (variable) with an `ANTHROPIC_API_KEY` secret: real Claude runs, billed to that key and capped by `MAX_RUN_COST_USD` per run.
+5. The build takes about 10–15 minutes; follow it under **Logs**. When the Space shows **Running**, open it at `https://<your-username>-frictionlens.hf.space`. Link to that address rather than the Space page: inside Hugging Face's page frame the demo can't keep a sign-in, so its button opens a new tab there.
+
+To deploy new commits, push them to the branch, then use **Settings → Factory rebuild**.
+
+To try the container locally: `docker build -t frictionlens-demo deploy/huggingface`, then `docker run --rm -p 7860:7860 frictionlens-demo` and open <http://localhost:7860>.
+
 ## Accounts and keys you need
 
 | Service | What to create | Env vars |
@@ -168,6 +197,8 @@ Source maps are not uploaded (no `withSentryConfig`), so browser stack traces sh
 | `DEMO_SHOP_VERIFY_TOKEN` | ✓ | ✓ | ✓ | Shared token the demo shop publishes |
 | `DEMO_SHOP_ACCOUNT_PASSWORD` | | ✓ | ✓ | Password of the demo shop's pre-made account; set a non-default value |
 | `DEMO_FLAWS`, `FLAW_*` | | | ✓ | `all` |
+| `DEMO_MODE` | ✓ | ✓ | | Empty. `1` only for the public live demo (see above). |
+| `DEMO_SANDBOX_HOURS` | ✓ | ✓ | | How long live-demo sandboxes last (default 24) |
 
 ## Security notes for production
 

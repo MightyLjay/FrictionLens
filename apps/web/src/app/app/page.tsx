@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma, scoped } from '@fl/db';
 import { PLAN_LIMITS, formatRelative, healthBand } from '@fl/shared';
+import { demoMode } from '@fl/shared/server';
 import { EmptyState, PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ export default async function AppHomePage() {
                 <Plus aria-hidden /> Add site
               </Link>
             </Button>
-          ) : (
+          ) : demoMode() ? null : (
             <Button asChild variant="outline">
               <Link href="/app/settings/billing">Upgrade to add more sites</Link>
             </Button>

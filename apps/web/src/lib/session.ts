@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { prisma, requireRole, type Organization, type Role, type TenantContext, type User } from '@fl/db';
 import { activeMembership } from '@fl/db/services';
+import { isDemoVisitorEmail } from '@fl/shared';
 import { auth } from '@/auth';
 
 export const ORG_COOKIE = 'fl-org';
@@ -22,6 +23,11 @@ export const getSessionUser = cache(async (): Promise<User | null> => {
   if (!id) return null;
   return prisma.user.findUnique({ where: { id } });
 });
+
+/** How the signed-in account is shown in headers; live-demo visitors have a made-up address. */
+export function accountLabel(user: Pick<User, 'email'>): string {
+  return isDemoVisitorEmail(user.email) ? 'Demo visitor' : (user.email ?? '');
+}
 
 export async function requireUser(callbackPath?: string): Promise<User> {
   const user = await getSessionUser();

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { loadHeroReplay } from '@/lib/marketing';
 import { PLAN_BLURBS, PLAN_ORDER, planFeatures } from '@/lib/plans';
+import { demoMode } from '@fl/shared/server';
 import { getSessionUser } from '@/lib/session';
 
 // The hero replay uses short-lived signed screenshot URLs, so the page is rendered per request.
@@ -86,7 +87,10 @@ function priceLabel(usd: number): string {
 export default async function LandingPage() {
   const [replay, user] = await Promise.all([loadHeroReplay().catch(() => null), getSessionUser()]);
   const freeSlugs = FREE_PLAN_PERSONA_SLUGS as readonly string[];
-  const primaryCta = user ? { href: '/app', label: 'Open your dashboard' } : { href: '/signup', label: 'Test your site free' };
+  const demo = demoMode();
+  const primaryCta = user
+    ? { href: '/app', label: 'Open your dashboard' }
+    : { href: '/signup', label: demo ? 'Try the live demo' : 'Test your site free' };
 
   return (
     <>
@@ -108,7 +112,11 @@ export default async function LandingPage() {
                 <Link href="/sample-report">See a sample report</Link>
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground">Free plan: {pluralize(PLAN_LIMITS.FREE.sites, 'site')} and {PLAN_LIMITS.FREE.runsPerMonth} runs a month. No card needed.</p>
+            <p className="text-sm text-muted-foreground">
+              {demo
+                ? 'One click gives you a private sandbox. No email or card needed.'
+                : `Free plan: ${pluralize(PLAN_LIMITS.FREE.sites, 'site')} and ${PLAN_LIMITS.FREE.runsPerMonth} runs a month. No card needed.`}
+            </p>
           </div>
           <div className="min-w-0">
             {replay ? (
@@ -116,9 +124,13 @@ export default async function LandingPage() {
             ) : (
               <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
                 <PlayCircle className="size-8" aria-hidden />
-                <p>
-                  The replay is made from the bundled demo shop. Run <code>pnpm seed:demo</code> once to create it.
-                </p>
+                {demo ? (
+                  <p>The sample replay is still being recorded on the demo shop. Refresh in a few minutes.</p>
+                ) : (
+                  <p>
+                    The replay is made from the bundled demo shop. Run <code>pnpm seed:demo</code> once to create it.
+                  </p>
+                )}
               </div>
             )}
           </div>

@@ -71,6 +71,10 @@ export const EnvSchema = z.object({
 
   DEMO_SHOP_URL: withDefault('http://localhost:3002'),
   DEMO_SHOP_VERIFY_TOKEN: withDefault('demo-shop-public-token'),
+
+  // Public live demo: one-click sandbox accounts limited to the demo shop, deleted after DEMO_SANDBOX_HOURS.
+  DEMO_MODE: bool(false),
+  DEMO_SANDBOX_HOURS: num(24),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -107,6 +111,11 @@ export function adminEmails(): string[] {
 
 export function isAdminEmail(email: string | null | undefined): boolean {
   return !!email && adminEmails().includes(email.toLowerCase());
+}
+
+/** True on the public live demo (DEMO_MODE): visitors get throwaway sandboxes that test the demo shop only. */
+export function demoMode(): boolean {
+  return env().DEMO_MODE;
 }
 
 export function stripeConfigured(): boolean {

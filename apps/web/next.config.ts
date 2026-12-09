@@ -7,10 +7,15 @@ const repoRoot = path.resolve(process.cwd(), '../..');
 const rootEnv = path.join(repoRoot, '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+// The public live demo (DEMO_MODE) runs on Hugging Face Spaces, whose page shows it in a frame.
+const demoMode = ['1', 'true', 'yes', 'on'].includes((process.env.DEMO_MODE ?? '').trim().toLowerCase());
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  demoMode
+    ? { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://huggingface.co" }
+    : { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 

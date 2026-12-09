@@ -43,7 +43,7 @@ export interface ScheduleJobData {
   scheduleId: string;
 }
 export interface MaintenanceJobData {
-  task: 'retention' | 'reverify-sites' | 'reset-usage' | 'stale-runs';
+  task: 'retention' | 'reverify-sites' | 'reset-usage' | 'stale-runs' | 'demo-cleanup';
 }
 export interface CriteriaCheckJobData {
   kind: 'criteria-check';

@@ -5,6 +5,13 @@ import type { FindingCategory, RunStatus } from './enums';
 /** Owner of the "Pinecrest Demo" organization created by the CLIs and `pnpm seed:demo`. */
 export const DEMO_OWNER_EMAIL = 'demo-owner@frictionlens.app';
 
+/** Live-demo visitors (DEMO_MODE) get throwaway accounts at this reserved domain, so no email is ever sent to them. */
+export const DEMO_VISITOR_EMAIL_DOMAIN = 'visitors.frictionlens.invalid';
+
+export function isDemoVisitorEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${DEMO_VISITOR_EMAIL_DOMAIN}`);
+}
+
 /** The acceptance run from section 12: 6 built-in personas × these 3 journeys. */
 export const DEMO_ACCEPTANCE_PERSONAS = ['margaret', 'kenji', 'priya', 'alex', 'sam', 'jordan'] as const;
 export const KEYBOARD_PERSONA_SLUG = 'alex';

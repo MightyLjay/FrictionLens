@@ -174,3 +174,18 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - The Docker image: no Docker on the build machine.
   - Sentry, Resend, Stripe checkout and real-model runs: no keys.
   - All listed in HANDOFF.md.
+
+## Live demo for the portfolio (2026-12-10)
+
+- **Done:**
+  - `DEMO_MODE`: "Try the live demo" signs a visitor in to a throwaway account (no email), onboarding offers only the demo shop, and the server refuses any other site.
+  - A banner on every page says it's a demo. "Upgrade" prompts become sandbox wording. Visitors show as "Demo visitor".
+  - A worker job deletes sandboxes after 24 hours with their media; sandbox starts are limited per network and overall.
+  - `deploy/huggingface/`: a Dockerfile (Playwright image plus PostgreSQL, cloned from GitHub) and a start script that runs everything on port 7860 and records the sample report.
+  - In demo mode the app may be framed by huggingface.co; inside that frame the demo button opens a new tab.
+  - Ownership checks skip the DNS lookup for IP-address sites; it only waited ~20 seconds for a timeout.
+  - **Agent fix:** with private addresses blocked, the browser also blocked the trusted demo shop's own CSS and scripts (only its page loads were let through), so screenshots were unstyled. Local runs hid this because `.env` allows private targets. A test now checks the page's styles and scripts load.
+  - Docs: DEPLOY.md "Live demo", README, ASSUMPTIONS.md.
+- **Verified:** production builds of the web app and demo shop with `DEMO_MODE=1`, Postgres queue, local storage and the replay model, on a throwaway database. A visitor went from the landing page through sign-in, demo shop, ownership check and 8 runs to the dashboard; the sample report built in under 3 minutes. New tests: sandbox creation, the demo-shop-only rule, cleanup, the verification checks, and the agent loading the demo shop at 127.0.0.1. `pnpm typecheck`, `pnpm lint` and `pnpm test` (132 tests, `FL_REQUIRE_DB=1`) pass.
+- **Not verified:** the Docker image and the Space itself (no Docker here).
+

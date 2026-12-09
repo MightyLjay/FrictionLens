@@ -4,6 +4,8 @@ import {
   acceptedVerificationTokens,
   assertSafeTarget,
   checkSiteVerification,
+  demoMode,
+  isDemoShopUrl,
   randomToken,
   UnsafeTargetError,
   type VerificationDeps,
@@ -42,6 +44,9 @@ export async function createSite(ctx: SiteCtx, input: CreateSiteInput, db: Db = 
   } catch (err) {
     if (err instanceof UnsafeTargetError) throw new ValidationError(err.message);
     throw err;
+  }
+  if (demoMode() && !isDemoShopUrl(baseUrl)) {
+    throw new ValidationError('The live demo tests the bundled demo shop only. Run FrictionLens yourself to test your own site.');
   }
   const site = await db.site.create({
     data: {

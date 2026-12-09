@@ -14,3 +14,4 @@ export * from './members';
 export * from './integrations';
 export * from './org-settings';
 export * from './billing';
+export * from './demo';

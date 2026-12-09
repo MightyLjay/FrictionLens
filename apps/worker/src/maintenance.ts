@@ -1,10 +1,11 @@
 // Housekeeping jobs (sections 7 and 11): media retention, monthly ownership re-checks,
-// usage period resets and runs left behind by a stopped worker.
+// usage period resets, runs left behind by a stopped worker, and (on the live demo) expired
+// visitor sandboxes.
 import { prisma } from '@fl/db';
-import { ensureCurrentPeriod, memberEmails, refundRuns, verifySite } from '@fl/db/services';
+import { deleteExpiredDemoVisitors, ensureCurrentPeriod, memberEmails, refundRuns, verifySite } from '@fl/db/services';
 import { emailElements, sendEmail } from '@fl/emails';
 import { getPlanLimits } from '@fl/shared';
-import { appUrl, createLogger, env, getQueue, REVERIFY_AFTER_DAYS, storage, storageKeys, type MaintenanceJobData } from '@fl/shared/server';
+import { appUrl, createLogger, demoMode, env, getQueue, REVERIFY_AFTER_DAYS, storage, storageKeys, type MaintenanceJobData } from '@fl/shared/server';
 import { afterRunFinished } from './runs/execute';
 
 const log = createLogger('worker.maintenance');
@@ -19,9 +20,12 @@ export const MAINTENANCE_SCHEDULE: [MaintenanceJobData['task'], string][] = [
   ['reverify-sites', '45 2 * * *'],
 ];
 
+/** Only on the live demo (DEMO_MODE). */
+const DEMO_SCHEDULE: [MaintenanceJobData['task'], string][] = [['demo-cleanup', '*/15 * * * *']];
+
 export async function registerMaintenanceJobs(): Promise<void> {
   const queue = await getQueue('maintenance');
-  for (const [task, pattern] of MAINTENANCE_SCHEDULE) {
+  for (const [task, pattern] of [...MAINTENANCE_SCHEDULE, ...(demoMode() ? DEMO_SCHEDULE : [])]) {
     await queue.upsertJobScheduler(`maintenance-${task}`, { pattern, tz: 'UTC' }, { name: task, data: { task } });
   }
 }
@@ -110,6 +114,15 @@ export async function reverifySites(now = new Date()): Promise<{ checked: number
   return { checked: due.length, failed };
 }
 
+/** Live demo: deletes visitor sandboxes older than DEMO_SANDBOX_HOURS, with their screenshots and videos. */
+export async function cleanUpDemoSandboxes(now = new Date()): Promise<{ users: number; organizations: number }> {
+  const cutoff = new Date(now.getTime() - env().DEMO_SANDBOX_HOURS * 3600 * 1000);
+  const { users, organizationIds } = await deleteExpiredDemoVisitors(cutoff);
+  for (const id of organizationIds) await storage().deletePrefix(storageKeys.orgPrefix(id));
+  if (users) log.info({ users, organizations: organizationIds.length }, 'deleted expired demo sandboxes');
+  return { users, organizations: organizationIds.length };
+}
+
 export async function runMaintenance(task: MaintenanceJobData['task']): Promise<unknown> {
   switch (task) {
     case 'stale-runs':
@@ -120,5 +133,7 @@ export async function runMaintenance(task: MaintenanceJobData['task']): Promise<
       return { cleanedRuns: await applyRetention() };
     case 'reverify-sites':
       return reverifySites();
+    case 'demo-cleanup':
+      return cleanUpDemoSandboxes();
   }
 }

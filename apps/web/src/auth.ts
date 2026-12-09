@@ -34,10 +34,16 @@ const magicLink: EmailConfig = {
   },
 };
 
+// Decided from APP_URL rather than per request, so the live demo's sandbox sign-in
+// (startDemoAction) can set the same session cookie Auth.js reads.
+const secureCookies = new URL(env().APP_URL).protocol === 'https:';
+export const SESSION_COOKIE = { name: `${secureCookies ? '__Secure-' : ''}authjs.session-token`, secure: secureCookies };
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma as never),
   session: { strategy: 'database', maxAge: 30 * 24 * 3600 },
   trustHost: true,
+  useSecureCookies: secureCookies,
   providers: [
     magicLink,
     ...(googleAuthConfigured()

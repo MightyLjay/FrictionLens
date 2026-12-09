@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ThemeToggle } from '@/components/client';
 import { Logo } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { demoMode } from '@fl/shared/server';
 import { getSessionUser } from '@/lib/session';
 
 const NAV = [
@@ -26,7 +27,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
         <Link href="/login">Sign in</Link>
       </Button>
       <Button asChild size="sm">
-        <Link href="/signup">Start free</Link>
+        <Link href="/signup">{demoMode() ? 'Try the demo' : 'Start free'}</Link>
       </Button>
     </>
   );

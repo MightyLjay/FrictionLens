@@ -1,9 +1,13 @@
 'use server';
 
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { signIn, signOut } from '@/auth';
+import { createDemoVisitor } from '@fl/db/services';
+import { demoMode, env } from '@fl/shared/server';
+import { SESSION_COOKIE, signIn, signOut } from '@/auth';
 import { safeRedirect, type ActionState } from '@/lib/actions';
-import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { clientIp, limitExceeded, rateLimit } from '@/lib/rate-limit';
 
 const EmailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.');
 
@@ -31,4 +35,30 @@ export async function signInWithGoogle(formData: FormData): Promise<void> {
 
 export async function signOutAction(): Promise<void> {
   await signOut({ redirectTo: '/' });
+}
+
+/**
+ * Live demo only (DEMO_MODE): signs the visitor in to a new throwaway account and sends them to
+ * onboarding, where the demo shop is the only site they can add. Limited per network and overall.
+ */
+export async function startDemoAction(_formData: FormData): Promise<void> {
+  if (!demoMode()) redirect('/login');
+  const ip = await clientIp();
+  const blocked = await limitExceeded(
+    [
+      { key: `demo:ip:${ip}`, limit: 5, windowSeconds: 3600 },
+      { key: 'demo:all', limit: 200, windowSeconds: 3600 },
+    ],
+    'DemoBusy',
+  );
+  if (blocked) redirect('/login?error=DemoBusy');
+  const { sessionToken, expires } = await createDemoVisitor(env().DEMO_SANDBOX_HOURS);
+  (await cookies()).set(SESSION_COOKIE.name, sessionToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: SESSION_COOKIE.secure,
+    expires,
+  });
+  redirect('/onboarding');
 }

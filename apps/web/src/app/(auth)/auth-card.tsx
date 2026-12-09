@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { emailConfigured, googleAuthConfigured, isProduction } from '@fl/shared/server';
+import { demoMode, emailConfigured, env, googleAuthConfigured, isProduction } from '@fl/shared/server';
 import { Logo, Notice } from '@/components/common';
+import { DemoStart } from '@/components/demo-start';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { safeRedirect } from '@/lib/actions';
 import { getSessionUser } from '@/lib/session';
+import { startDemoAction } from './actions';
 import { SignInForm } from './sign-in-form';
 
 const ERRORS: Record<string, string> = {
@@ -13,6 +15,7 @@ const ERRORS: Record<string, string> = {
   OAuthAccountNotLinked: 'This email is already linked to another sign-in method. Use the method you signed up with.',
   AccessDenied: 'Access was denied.',
   Configuration: 'Sign-in is not configured correctly on the server.',
+  DemoBusy: 'Too many demo sandboxes were started from your network in the last hour. Please try again later.',
 };
 
 export async function AuthCard({
@@ -26,7 +29,10 @@ export async function AuthCard({
   if (await getSessionUser()) redirect(callbackUrl);
   const errorKey = typeof searchParams.error === 'string' ? searchParams.error : null;
   const error = errorKey ? (ERRORS[errorKey] ?? 'Sign-in failed. Please try again.') : null;
-  const emailMissing = isProduction() && !emailConfigured();
+  const demo = demoMode();
+  // The live demo usually has no email service; its visitors sign in with the demo button instead.
+  const emailForm = !demo || emailConfigured();
+  const emailMissing = isProduction() && !emailConfigured() && !demo;
 
   return (
     <main id="main" className="flex min-h-dvh items-center justify-center px-4 py-10">
@@ -37,12 +43,14 @@ export async function AuthCard({
         <Card>
           <CardHeader>
             <CardTitle as="h1" className="text-xl">
-              {mode === 'signup' ? 'Create your account' : 'Sign in'}
+              {demo ? 'Try the live demo' : mode === 'signup' ? 'Create your account' : 'Sign in'}
             </CardTitle>
             <CardDescription>
-              {mode === 'signup'
-                ? 'Free plan: 1 site and 8 test runs a month. No card needed.'
-                : 'We will email you a link that signs you in. No password needed.'}
+              {demo
+                ? `Get a private sandbox on the Free plan, with Pinecrest, a demo shop with eight planted problems, to test. No email or card needed. The sandbox is deleted after ${env().DEMO_SANDBOX_HOURS} hours.`
+                : mode === 'signup'
+                  ? 'Free plan: 1 site and 8 test runs a month. No card needed.'
+                  : 'We will email you a link that signs you in. No password needed.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -52,8 +60,11 @@ export async function AuthCard({
                 Set RESEND_API_KEY on the server to send sign-in links.
               </Notice>
             ) : null}
-            <SignInForm callbackUrl={callbackUrl} google={googleAuthConfigured()} submitLabel={mode === 'signup' ? 'Email me a sign-up link' : 'Email me a sign-in link'} />
-            {!isProduction() && !emailConfigured() ? (
+            {demo ? <DemoStart action={startDemoAction} /> : null}
+            {emailForm ? (
+              <SignInForm callbackUrl={callbackUrl} google={googleAuthConfigured()} submitLabel={mode === 'signup' ? 'Email me a sign-up link' : 'Email me a sign-in link'} />
+            ) : null}
+            {!isProduction() && !emailConfigured() && !demo ? (
               <p className="text-xs text-muted-foreground">
                 Local development: emails go to the <Link href="/dev/mailbox" className="underline">dev mailbox</Link>.
               </p>
@@ -61,7 +72,11 @@ export async function AuthCard({
           </CardContent>
         </Card>
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {mode === 'signup' ? (
+          {demo ? (
+            <>
+              Rather see results first? <Link href="/sample-report" className="font-medium text-primary underline-offset-4 hover:underline">Open the sample report</Link>
+            </>
+          ) : mode === 'signup' ? (
             <>
               Already have an account? <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">Sign in</Link>
             </>

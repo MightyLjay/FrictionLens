@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { prisma, scoped } from '@fl/db';
 import { currentUsage } from '@fl/db/services';
 import { REVENUE_AT_RISK_FORMULA, formatMoney, formatPercent, formatRelative, healthBand, isRunFinished } from '@fl/shared';
-import { isDemoShopUrl, verificationInstructions } from '@fl/shared/server';
+import { demoMode, isDemoShopUrl, verificationInstructions } from '@fl/shared/server';
 import { CategoryBadge, SeverityBadge } from '@/components/badges';
 import { TrendChart } from '@/components/charts';
 import { AutoRefresh } from '@/components/client';
@@ -77,7 +77,7 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
               personas={toPickPersonas(options)}
               remainingRuns={usage.remaining}
               action={runTestsNowAction.bind(null, site.id)}
-              disabledReason={usage.blocked ? 'You have used all runs in this period. Upgrade to run more.' : journeys.length === 0 ? 'Add a journey first.' : null}
+              disabledReason={usage.blocked ? (demoMode() ? 'This sandbox has used its runs. Sign out and start a new demo to run more.' : 'You have used all runs in this period. Upgrade to run more.') : journeys.length === 0 ? 'Add a journey first.' : null}
             />
           </>
         }

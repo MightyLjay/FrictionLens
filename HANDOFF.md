@@ -14,6 +14,7 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 - All phases (0–10) are built. The work is on a feature branch; it has not been merged into `main`.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF).
 - What is left needs real accounts and keys, or Docker. See "Definition of done (spec §14)" below.
+- **Live demo:** `DEMO_MODE` and `deploy/huggingface/` put a one-click sandbox demo on a free Hugging Face Space (DEPLOY.md → "Live demo"). Tested locally with production builds; the container image itself has not been built (no Docker here), so the first Space build is its first real build.
 
 ## Definition of done (spec §14)
 
@@ -36,7 +37,7 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 1. **Real AI run.** Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Run `pnpm seed:demo --real`, then `pnpm flaws:check`. Goal: at least 6 of 8 flaws found, and the keyboard-only persona failing checkout. Note the real cost per run on `/admin`.
 2. **Stripe test mode.** Put test keys in `.env`, run `pnpm db:seed` to create the prices, forward webhooks with `stripe listen --forward-to localhost:3000/api/stripe/webhook`, upgrade in `/app/settings/billing`, and check that the run limit changes.
 3. **Build the worker image** with Docker and run it against a local stack.
-4. **Deploy** following [DEPLOY.md](DEPLOY.md).
+4. **Deploy** following [DEPLOY.md](DEPLOY.md). For the portfolio, the live demo on a Hugging Face Space is the quickest way (DEPLOY.md → "Live demo"); then add its `*.hf.space` address to the portfolio's FrictionLens entry as "Live demo".
 5. **Optional:** add `withSentryConfig` for readable browser stack traces; check `allowedDomains` against the public suffix list; strip the allowlist header on cross-origin redirects (see the known limitations in ASSUMPTIONS.md).
 
 ## Tests

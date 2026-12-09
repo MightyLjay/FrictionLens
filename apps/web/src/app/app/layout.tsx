@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { prisma } from '@fl/db';
 import { currentUsage, workerStatus } from '@fl/db/services';
 import { PLAN_LIMITS, formatRelative } from '@fl/shared';
-import { isAdminEmail } from '@fl/shared/server';
+import { demoMode, isAdminEmail } from '@fl/shared/server';
 import { AppShell } from '@/components/app-shell';
 import { Notice } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { requireTenant } from '@/lib/session';
+import { accountLabel, requireTenant } from '@/lib/session';
 import { signOutAction } from '../(auth)/actions';
 import { switchOrganization } from './actions';
 
@@ -21,10 +21,24 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     workerStatus(),
   ]);
   const limits = PLAN_LIMITS[org.plan];
+  // The live demo has no billing: a sandbox keeps its 8 runs, and a new sandbox gets 8 more.
+  const demo = demoMode();
 
   const banners = (
     <div className="mx-auto grid w-full max-w-7xl gap-2 px-4 pt-4 empty:hidden sm:px-6 lg:px-8">
-      {usage.blocked ? (
+      {demo && (usage.blocked || usage.warning) ? (
+        <Notice
+          tone={usage.blocked ? 'warning' : 'info'}
+          title={`This sandbox has used ${usage.used} of its ${usage.limit} runs.`}
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link href="/sample-report">Sample report</Link>
+            </Button>
+          }
+        >
+          To run more, sign out and start a new demo. The sample report shows all six personas on three journeys.
+        </Notice>
+      ) : usage.blocked ? (
         <Notice
           tone="danger"
           title={`You have used all ${usage.limit} runs in your ${limits.name} plan this period.`}
@@ -67,7 +81,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       banners={banners}
       orgs={memberships.map((m) => m.organization)}
       currentOrgId={tenant.org.id}
-      userEmail={tenant.user.email ?? ''}
+      userEmail={accountLabel(tenant.user)}
       isAdmin={isAdminEmail(tenant.user.email)}
       switchOrg={switchOrganization}
       signOut={signOutAction}

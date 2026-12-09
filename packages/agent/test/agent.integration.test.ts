@@ -2,7 +2,7 @@
 // (all planted flaws on). Each run drives a real Chromium; the replay policy stands in for the
 // model, so the outcomes and findings are deterministic.
 import { afterAll, describe, expect, inject, it } from 'vitest';
-import { closeBrowser, demoShopPolicy, ReplayProvider, runAgent } from '../src/index';
+import { BrowserSession, closeBrowser, demoShopPolicy, ReplayProvider, runAgent } from '../src/index';
 import { MemorySink, runConfig } from './helpers';
 
 // The test identity (and so the sign-up email) derives from the run id, and the demo shop
@@ -22,6 +22,37 @@ afterAll(async () => {
 });
 
 describe('agent engine with the replay model', () => {
+  it('with private addresses blocked, still loads the trusted demo shop’s own CSS and scripts (the live demo runs it at 127.0.0.1)', async () => {
+    const base = new URL(inject('demoShopUrl'));
+    base.hostname = '127.0.0.1';
+    const saved = process.env.DEMO_SHOP_URL;
+    process.env.DEMO_SHOP_URL = base.origin;
+    const config = {
+      ...runConfig({ baseUrl: base.origin, persona: 'jordan', journey: 'find-return-policy', runId: `it-private-${Date.now().toString(36)}` }),
+      allowPrivateTargets: false,
+    };
+    const session = await BrowserSession.open(config);
+    try {
+      await session.gotoStart();
+      const loaded = await session.page.evaluate(() => ({
+        styles: [...document.styleSheets].some((sheet) => {
+          try {
+            return sheet.cssRules.length > 0;
+          } catch {
+            return false;
+          }
+        }),
+        scripts: performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).initiatorType === 'script').length,
+      }));
+      expect(loaded.styles).toBe(true);
+      expect(loaded.scripts).toBeGreaterThan(0);
+    } finally {
+      await session.close();
+      if (saved === undefined) delete process.env.DEMO_SHOP_URL;
+      else process.env.DEMO_SHOP_URL = saved;
+    }
+  });
+
   it('Jordan reaches payment and both the AI and the cost check flag the surprise fee', async () => {
     const { result, sink, rules } = await run('jordan', 'reach-checkout');
     expect(result.status, `${result.outcomeReason} | ${sink.steps.map((s) => `${s.url} ${JSON.stringify(s.action)} ${s.actionResult} ${s.actionError ?? ''}`).join(' // ')}`).toBe('COMPLETED');
