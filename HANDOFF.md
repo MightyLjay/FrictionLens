@@ -1,54 +1,50 @@
 # Handoff: resume here
 
-Last updated **2026-12-09**, after the second build session (onboarding wizard). Read this first when you pick the project up again.
+Last updated **2026-12-10**, after the fourth build session (phase 10: hardening, tests and deployment docs). Read this first when you pick the project up again.
 
 | File | What it holds |
 | --- | --- |
 | [docs/SPEC.md](docs/SPEC.md) | The full build spec. §13 lists the phases, §14 is the definition of done. |
 | [PROGRESS.md](PROGRESS.md) | What is built, phase by phase, and what was actually verified. |
 | [ASSUMPTIONS.md](ASSUMPTIONS.md) | Every decision made without asking. Keep adding to it. |
+| [DEPLOY.md](DEPLOY.md) | Production setup, accounts and keys, and every env var. |
 
 ## Status
 
-- Phases 0–8 are built.
-- Phase 9 (marketing and onboarding) is built: the onboarding wizard, the landing page `/`, the pricing page `/pricing` and the error pages.
-- Phase 10 (hardening, tests, README, DEPLOY.md) has not started.
-- `pnpm typecheck` and `pnpm lint` pass for every package.
-- There are no automated tests yet.
-- Nothing has run against a real Anthropic key or Stripe test keys.
+- All phases (0–10) are built. The work is on a feature branch; it has not been merged into `main`.
+- `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF).
+- What is left needs real accounts and keys, or Docker. See "Definition of done (spec §14)" below.
+
+## Definition of done (spec §14)
+
+| Item | State |
+| --- | --- |
+| A new user can sign up, verify a site, run tests, watch a replay, review findings and download a PDF | **Done.** Covered by `e2e/journey.spec.ts` with the replay model. |
+| Built-in personas detect at least 6 of the 8 demo shop flaws | **Done with the replay model** (the agent integration test sees all 8). **Needs keys** for the real model: `pnpm seed:demo --real`, then `pnpm flaws:check`. |
+| Billing works end to end in Stripe test mode; plan limits are enforced | Plan limits: **done** (unit and DB tests, including Stripe webhook handling with signed test events). Real checkout: **needs keys** (Stripe test keys and the Stripe CLI). |
+| Unverified sites cannot be tested through the UI or the API | **Done.** Tested in `packages/db` (start batch), the worker (a run whose site lost verification is refused) and the API. |
+| All tests pass; typecheck and lint are clean; no TODOs in production code | **Done.** |
+| The dashboard passes axe-core with no serious or critical violations | **Done** for the pages the e2e test visits: the four onboarding steps, dashboard, replay, findings, finding detail and report. |
+| README runs it locally in 10 commands or fewer; DEPLOY.md covers production | **Done.** |
+| ASSUMPTIONS.md lists every decision | **Done.** |
+| Worker Dockerfile on Playwright's base image | **Written, not built:** the build machine has no Docker. Build it once with `docker build -f apps/worker/Dockerfile .` |
+| Sentry | **Needs keys:** wired up, but only active when the DSN env vars are set. Not tested against a real Sentry project. |
+| Email | **Needs keys:** works through the dev mailbox. Real delivery needs a Resend key and a verified domain. |
 
 ## Next steps, in order
 
-### 1. Sentry
+1. **Real AI run.** Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Run `pnpm seed:demo --real`, then `pnpm flaws:check`. Goal: at least 6 of 8 flaws found, and the keyboard-only persona failing checkout. Note the real cost per run on `/admin`.
+2. **Stripe test mode.** Put test keys in `.env`, run `pnpm db:seed` to create the prices, forward webhooks with `stripe listen --forward-to localhost:3000/api/stripe/webhook`, upgrade in `/app/settings/billing`, and check that the run limit changes.
+3. **Build the worker image** with Docker and run it against a local stack.
+4. **Deploy** following [DEPLOY.md](DEPLOY.md).
+5. **Optional:** add `withSentryConfig` for readable browser stack traces; check `allowedDomains` against the public suffix list; strip the allowlist header on cross-origin redirects (see the known limitations in ASSUMPTIONS.md).
 
-- **Web:** `@sentry/nextjs` is already a dependency of `apps/web`. Add the instrumentation files and start Sentry only when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set.
-- **Worker:** add `@sentry/node` the same way.
-- Check the Next.js docs for the current instrumentation file names.
+## Tests
 
-### 2. Phase 10: hardening
-
-- **Rate limits** on public forms: magic-link requests, sign-up and invitations. The API already uses a `rateLimit()` helper.
-- **Retention.** Confirm `apps/worker/src/maintenance.ts` deletes media after 90 days (30 on Free).
-- **Security review** against spec §7: ownership checks, staying on the verified domain, no real payments, prompt-injection boundaries, tenant scoping.
-- **Accessibility pass:** axe-core on every dashboard page, and every page at 375 px wide.
-- **Tests** (spec §14). None exist yet:
-  - Vitest unit tests: scoring, plan limits, fingerprinting and deduplication, success-criteria matching, Zod schemas, webhook signing, the demo flaw matcher, logo type detection, billing period logic.
-  - An agent integration test against the demo shop with `LLM_PROVIDER=replay`.
-  - Tenant isolation through pages and the API.
-  - Playwright end-to-end: sign-up → onboarding → verify the demo shop → batch with the mocked LLM → replay → resolve a finding → PDF, with axe checks. The root `test:e2e` script already points at `e2e/playwright.config.ts`; create it.
-- **README.md** that gets the app running locally in 10 commands or fewer (the commands below are a good start).
-- **DEPLOY.md** with production steps and every env var.
-- **Worker `Dockerfile`** on Playwright's official base image.
-- **Health endpoints** already exist: `/api/health` on the web app and `/health` on the worker (port 3003).
-- **Finish** with `pnpm typecheck`, `pnpm lint` and `pnpm test`, then go through the §14 checklist.
-
-### 3. Acceptance runs that need keys
-
-These could not be run in the build session:
-
-- **AI (phases 2, 3 and 7).** Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Run `pnpm seed:demo --real` and then `pnpm flaws:check`. The goal is at least 6 of 8 flaws found, and the keyboard-only persona failing checkout.
-- **Stripe (phase 8).** Put test keys in `.env` and run `pnpm db:seed` to create the prices. Forward webhooks with the Stripe CLI to `localhost:3000/api/stripe/webhook`, upgrade in `/app/settings/billing`, and check that the run limit changes.
-- **API and webhooks (phase 7).** Mostly checked locally in the third session (see "Where the last session stopped"). Still to check: that a signed `batch.completed` webhook arrives when an API-started batch finishes.
+- `pnpm test` runs Vitest in every package: unit tests (`packages/shared`), database services, billing and tenant isolation (`packages/db`), retention, webhooks and run refusal (`apps/worker`), the REST API's tenant isolation (`apps/web`), demo shop and email templates, and the agent integration, egress proxy and prompt tests (`packages/agent`).
+- `pnpm test:e2e` runs `e2e/journey.spec.ts`: it starts its own web app (:3100), demo shop (:3102) and worker (:3103) with `LLM_PROVIDER=replay`.
+- Both need Postgres and use a separate `<name>_test` database (or `TEST_DATABASE_URL`). Without Postgres the database suites are skipped with a warning.
+- Both can run while `pnpm dev` is running: test servers use their own ports and build folders (`NEXT_DIST_DIR`).
 
 ## Running it locally
 
@@ -83,9 +79,9 @@ These are safe to delete when you are done on that machine:
 - The copied Postgres binaries: `%TEMP%\fl-pgsql-18.7.0-beta.19` (about 107 MB). `pnpm services` recreates them.
 - The local database, media and dev mailbox are in `.local/` inside the project. Git ignores that folder.
 
-## Where the last session stopped
+## The third session (full QA pass)
 
-The third session (a Linux cloud container) tested every page and action in a browser, fixed what it found, and finished phase 9.
+That session (a Linux cloud container) tested every page and action in a browser, fixed what it found, and finished phase 9.
 
 - **Built:**
   - Landing page: `apps/web/src/app/(marketing)/page.tsx`, with `lib/marketing.ts` (`loadHeroReplay()`) and `components/marketing/hero-replay.tsx`.
@@ -146,4 +142,4 @@ git clone https://github.com/MightyLjay/FrictionLens.git
 
 ## Prompt to paste next time
 
-> Continue building FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md, ASSUMPTIONS.md and docs/SPEC.md. Start at "Next steps, in order", step 1 (Sentry), and work down the list. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when a phase is done, and run typecheck, lint and tests after each phase. Update HANDOFF.md before you stop.
+> Continue with FrictionLens in this repo. Read HANDOFF.md first, then PROGRESS.md and ASSUMPTIONS.md. Work through "Next steps, in order" in HANDOFF.md. Follow the spec's working rules in §1: don't ask questions, log every decision in ASSUMPTIONS.md, add a PROGRESS.md entry when something is done, and keep HANDOFF.md current.

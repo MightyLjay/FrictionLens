@@ -118,3 +118,27 @@ These are decisions made without asking, as spec §1 and §14 require. This list
 
 - **Demo organization.** It is called "Pinecrest Demo" and is owned by `demo-owner@frictionlens.app` (`DEMO_OWNER_EMAIL`). `/sample-report` shows its newest report.
 - **Verification.** The demo shop publishes a fixed, public verification token, so any organization can verify and test it.
+
+## Phase 10: errors, limits, security and tests
+
+- **Sentry only with a DSN.** Web (server, edge and browser) and worker load Sentry only when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` is set, so a fresh install has no Sentry code running. Tracing is off (`tracesSampleRate: 0`): errors only, no performance data. No `withSentryConfig`, so no source maps are uploaded and the build needs no Sentry token. `SENTRY_ENVIRONMENT` names the environment (defaults to `NODE_ENV`).
+- **Rate limits** (Postgres fixed windows, so they hold across web instances): magic-link emails 5 per 15 minutes per address and 30 per hour per IP; invitations 30 per hour per organization and 20 per hour per user; invitation acceptance 10 per 10 minutes per user; webhook and Slack test sends 10 per 10 minutes per organization; adding sites 20 per hour; ownership checks 20 per 10 minutes per organization; the REST API 60 per minute per key (unchanged). The numbers stop abuse without getting in the way of a person clicking around.
+- **Magic links only for APP_URL.** The sign-in email is refused when the link's origin is not `APP_URL`, so a forged `Host` header cannot make FrictionLens email a link to another domain.
+- **Retention in batches.** Retention deletes media and step rows 500 runs at a time until nothing is left, so a large backlog cannot time out one job.
+- **SSRF through redirects.** Playwright's request routing only sees the first URL of a redirect chain. When `ALLOW_PRIVATE_TARGETS` is off, Chromium therefore sends all traffic through a small in-process proxy (`packages/agent/src/browser/egress-proxy.ts`) that resolves each host itself, refuses private, loopback, link-local and metadata addresses (IPv4 and IPv6, including mapped and NAT64 forms) and connects to the address it checked. The bundled demo shop is the only trusted exception. A main-frame navigation outside the verified domain is also reverted after the fact.
+- **Verification re-checked at run time.** A queued run whose site lost its verification is refused and its run refunded, instead of running against a site nobody vouches for any more.
+- **Wildcard verification.** A DNS proof for `*.example.com` only counts when it actually covers the site's host, and the HTTP proof only follows same-site redirects.
+- **Prompt injection.** Page text reaches the model only inside a `<page_content>` block, flattened to single lines with any `page_content` tags removed, under a line that says it is data, never instructions.
+- **Payment iframes.** Typing is refused when focus is inside any iframe, because card fields from payment providers live in iframes the agent cannot inspect.
+- **Known limitations, not fixed.** (1) The `X-FrictionLens-Token` header is added to requests for the verified hosts; if one of them redirects to another host, Chromium may carry it along. The token only proves "this is FrictionLens", so the risk is low. (2) `allowedDomains` are not checked against the public suffix list. (3) The model chooses its tool freely (`tool_choice: auto`); invalid answers are retried and counted. These are listed in DEPLOY.md.
+- **axe in legacy mode.** `@axe-core/playwright` normally opens a blank page in the same browser context to combine frame results. The session closes unexpected pages as popups, which made axe fail silently. Legacy mode runs inside the page itself.
+- **Waiting for the page to settle.** After each action the engine now waits until no request is open and the DOM and URL have been still for 400 ms (at most 6 s). Load-state waits alone missed client-side navigations, so the next step read the old page and clicked a stale button.
+
+## Tests
+
+- **Separate test database.** Tests use `TEST_DATABASE_URL`, or `DATABASE_URL` with `_test` added to the database name, created and migrated on first use. They never touch the development database.
+- **Skipping without Postgres.** Database suites skip with a warning when Postgres is unreachable, so `pnpm test` still runs the rest on a machine without it. `FL_REQUIRE_DB=1` or `CI` turns that into a failure.
+- **Test servers beside dev servers.** `NEXT_DIST_DIR` gives a test server its own build folder (`.next-test`, `.next-e2e`), because Next.js 16 locks `.next` while `next dev` runs. The agent test uses a demo shop on port 3112; the e2e test uses ports 3100–3103.
+- **Replay model in tests.** The agent integration test and the e2e test use `LLM_PROVIDER=replay`, whose policy is written for the demo shop's planted flaws. Real-model behaviour needs an Anthropic key and is checked by hand (see HANDOFF.md).
+- **Unique run ids in the agent test.** The test identity is derived from the run id, and the demo shop remembers accounts until it restarts, so each test run uses a fresh id.
+- **e2e mailbox.** The e2e web app has no Resend key, so it reads the magic link from the dev mailbox file for the test's unique address.

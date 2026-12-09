@@ -10,7 +10,7 @@ export function rootEnv(): Record<string, string> {
   const file = path.join(REPO_ROOT, '.env');
   const out: Record<string, string> = {};
   if (!existsSync(file)) return out;
-  for (const line of readFileSync(file, 'utf8').replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const line of readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
     if (!m?.[1]) continue;
     out[m[1]] = (m[2] ?? '').replace(/^(['"])(.*)\1$/, '$2');

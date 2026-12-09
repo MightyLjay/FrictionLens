@@ -8,7 +8,7 @@ AI personas test your website in a real browser and show you where customers get
 
 Personas are simulations, so confirm important findings with real users.
 
-> **Status: work in progress.** Phases 0–9 of the build plan are built: the product, the onboarding wizard and the marketing pages. Next is phase 10: Sentry, tests, a security review and deployment docs. [HANDOFF.md](HANDOFF.md) has the details and the next steps.
+> **Status: feature-complete.** All 11 phases of the build plan are built and tested. What still needs real keys (AI, Stripe, email) is listed in [HANDOFF.md](HANDOFF.md). To put it online, follow [DEPLOY.md](DEPLOY.md).
 
 ## What's inside
 
@@ -40,11 +40,27 @@ pnpm dev                     # web on http://localhost:3000, demo shop on :3002
 
 With Docker, run `pnpm bootstrap` and `docker compose up -d` instead of the bootstrap and `pnpm services` lines.
 
-AI runs need credentials. Run `ant auth login`, or set `ANTHROPIC_API_KEY` in `.env`. Without them the app still works, and runs show "AI not configured".
+Open http://localhost:3000, sign up (the sign-in link appears in the dev mailbox at `/dev/mailbox`), and pick "Use the demo shop" to see a full test in a few minutes.
+
+AI runs need credentials. Run `ant auth login`, or set `ANTHROPIC_API_KEY` in `.env`. Without them the app still works, and runs show "AI not configured". To try everything without a key, set `LLM_PROVIDER=replay` in `.env`: runs against the demo shop then replay recorded decisions.
+
+## Tests
+
+Postgres must be running (`pnpm services`). Tests never touch your development database: they create and migrate a separate `<name>_test` database, or use `TEST_DATABASE_URL`.
+
+```powershell
+pnpm typecheck
+pnpm lint
+pnpm test        # unit, integration, tenant-isolation and agent tests (Vitest)
+pnpm test:e2e    # Playwright: sign-up to PDF in a real browser, with axe checks
+```
+
+`pnpm test` starts a demo shop on port 3112 for the agent test; `pnpm test:e2e` starts its own web app, demo shop and worker on ports 3100–3103 with the replay model. Both can run while `pnpm dev` is running. Without Postgres, the database suites are skipped with a warning (set `FL_REQUIRE_DB=1` to make that an error, as CI does).
 
 ## Docs
 
 - [HANDOFF.md](HANDOFF.md): where the build stands and what to do next.
+- [DEPLOY.md](DEPLOY.md): production setup and every environment variable.
 - [PROGRESS.md](PROGRESS.md): what each build phase delivered and what was verified.
 - [ASSUMPTIONS.md](ASSUMPTIONS.md): decisions made along the way.
 - [docs/SPEC.md](docs/SPEC.md): the full product and build spec.

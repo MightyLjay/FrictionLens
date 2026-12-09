@@ -138,8 +138,39 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - `pnpm typecheck` and `pnpm lint` pass for every package. `pnpm test` fails because no tests exist yet (phase 10).
   - Landing page → "Test your site free" → sign-up link → `/onboarding` → demo shop → step 2, in a browser. Together with the onboarding check above, this covers the phase 9 acceptance path.
   - `/`, `/pricing` (both intervals), a 404, a thrown server error, and a 404 and an error inside `/app`: no axe serious or critical violations in light, dark or iPhone 13 emulation, no sideways scrolling at 390 px, and no React warnings.
-  - Every dashboard feature was exercised in a browser, and the REST API was exercised with a real key, including tenant isolation. The list is under "Where the last session stopped" in [HANDOFF.md](HANDOFF.md). Bugs found were fixed: contrast, narrow-screen overflow, accessible names and the theme-script warning.
+  - Every dashboard feature was exercised in a browser, and the REST API was exercised with a real key, including tenant isolation. The list is under "The third session (full QA pass)" in [HANDOFF.md](HANDOFF.md). Bugs found were fixed: contrast, narrow-screen overflow, accessible names and the theme-script warning.
 
-## Phase 10: Hardening (not started)
+## Phase 10: Hardening, tests and deployment (done)
 
-Rate limits on auth and forms, retention jobs check, error pages, Sentry, security review, accessibility pass, seed data, README, DEPLOY.md, worker Dockerfile, and all tests from spec §14. The list is in [HANDOFF.md](HANDOFF.md).
+- **Done:**
+  - **Sentry** for web (server, edge, browser and error pages) and worker, active only when `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set.
+  - **Rate limits** on magic-link emails (per address and per IP), invitations, invitation acceptance, webhook and Slack test sends, adding sites and ownership checks.
+  - **Retention** deletes media and step data in batches until none is left; a test confirms files leave storage after 30 days on Free and 90 on Growth.
+  - **Security review against §7.** Fixes:
+    - an egress proxy that stops SSRF through redirects and DNS rebinding;
+    - full IPv6 private-range checks;
+    - wildcard DNS proofs must cover the site;
+    - verification redirects stay on the same site;
+    - runs re-check verification before starting;
+    - magic links only for `APP_URL`;
+    - page text fenced as data in the prompt;
+    - no typing into payment iframes.
+    Remaining known limitations are in ASSUMPTIONS.md and DEPLOY.md.
+  - **Agent fix:** the engine now waits for client-side navigations to settle, so it no longer reads a stale page after clicking (it looped on "Add to cart"). axe runs in legacy mode so it no longer fails silently.
+  - **Tests (§14):** 124 Vitest tests in 7 packages:
+    - unit: scoring, plans, criteria, schemas, fingerprints, webhook signing, crypto, URL safety, demo flaws, logo detection, billing periods;
+    - database services: batch limits, dedupe and regressions, Stripe sync and webhook signatures;
+    - tenant isolation in services and the REST API;
+    - worker retention, webhooks and run refusal;
+    - the agent against the demo shop with the replay model, the egress proxy, and prompt fencing.
+  - **Playwright e2e** (`pnpm test:e2e`): sign-up → onboarding → verify the demo shop → 2 runs with the replay model → replay → resolve a finding → PDF, with axe on 9 pages. A second account then gets 404 on the first account's run, finding, report and site.
+  - **README.md** (local setup in 7 commands, plus tests), **DEPLOY.md** (hosts, accounts, steps, every env var), and **`apps/worker/Dockerfile`** on `mcr.microsoft.com/playwright:v1.65.2-noble`.
+- **Verified (2026-12-10):**
+  - `pnpm typecheck` and `pnpm lint` are clean. These now also cover `e2e/` and `test-support/`.
+  - `pnpm test`: 124 passed. The database suites ran against a separate test Postgres with `FL_REQUIRE_DB=1`.
+  - `pnpm test:e2e`: 2 passed in 2.6 minutes.
+  - The agent integration test sees all 8 planted flaws across its five persona runs.
+- **Not verified:**
+  - The Docker image: no Docker on the build machine.
+  - Sentry, Resend, Stripe checkout and real-model runs: no keys.
+  - All listed in HANDOFF.md.
