@@ -97,6 +97,8 @@ const LONG_REQUEST_MS = 4000;
  * can take several seconds.
  */
 const ACTION_SETTLE_MAX_MS = 15_000;
+/** A same-host fetch this soon after a page load or submit finished is treated as part of it. */
+const FOLLOW_UP_MS = 2000;
 
 interface InflightRequest {
   started: number;
@@ -113,6 +115,7 @@ export class BrowserSession {
   private videoPaths: string[] = [];
   /** Requests in flight in this context, with their start time. */
   private readonly inflight = new Map<object, InflightRequest>();
+  private lastActionDoneAt = 0;
   readonly scope: SiteDomainScope;
   readonly startUrl: string;
 
@@ -210,10 +213,25 @@ export class BrowserSession {
       } catch {
         // service-worker requests have no frame
       }
-      const action = mainFrameLoad || (request.method() !== 'GET' && type !== 'ping' && type !== 'eventsource' && type !== 'websocket');
-      this.inflight.set(request, { started: Date.now(), action });
+      const now = Date.now();
+      const submit = request.method() !== 'GET' && type !== 'ping' && type !== 'eventsource' && type !== 'websocket';
+      // After a submit or a link click, a client-rendered app fetches the next view: Next.js marks
+      // those fetches with an RSC header, and other apps fetch from their own host right after.
+      let followUp = false;
+      if (type === 'fetch' || type === 'xhr') {
+        let sameHost = false;
+        try {
+          sameHost = new URL(request.url()).hostname === siteHost;
+        } catch {
+          // not a URL with a host
+        }
+        const afterAction = [...this.inflight.values()].some((r) => r.action) || now - this.lastActionDoneAt < FOLLOW_UP_MS;
+        followUp = request.headers()['rsc'] === '1' || (sameHost && afterAction);
+      }
+      this.inflight.set(request, { started: now, action: mainFrameLoad || submit || followUp });
     });
     const done = (request: object) => {
+      if (this.inflight.get(request)?.action) this.lastActionDoneAt = Date.now();
       this.inflight.delete(request);
     };
     context.on('requestfinished', done);

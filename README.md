@@ -8,7 +8,7 @@ AI personas test your website in a real browser and show you where customers get
 
 Personas are simulations, so confirm important findings with real users.
 
-> **Live demo:** a one-click sandbox that tests the bundled demo shop can run on a free Hugging Face Space. See [DEPLOY.md → Live demo](DEPLOY.md#live-demo-hugging-face-spaces).
+> **See it run:** [the recorded demo](https://mightyljay.github.io/FrictionLens/) is one real test of the bundled demo shop (6 personas × 3 journeys), with every replay and the full report. It is a saved copy, so it can't start new runs; to run tests yourself, follow "Run it locally" below. The app also has a one-click sandbox mode for a hosted demo (see [DEPLOY.md → Live demo](DEPLOY.md#live-demo-hugging-face-spaces)).
 
 > **Status: feature-complete.** All 11 phases of the build plan are built and tested. What still needs real keys (AI, Stripe, email) is listed in [HANDOFF.md](HANDOFF.md). To put it online, follow [DEPLOY.md](DEPLOY.md).
 

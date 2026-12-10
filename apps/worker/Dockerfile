@@ -15,7 +15,8 @@ ENV NODE_ENV=production \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+# Playwright's image ships Node without corepack, so pnpm comes from npm.
+RUN npm install -g pnpm@10.34.9
 
 WORKDIR /app
 

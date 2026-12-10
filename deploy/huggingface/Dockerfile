@@ -20,8 +20,6 @@ RUN apt-get update \
 
 ENV HOME=/home/fl \
     PNPM_HOME=/home/fl/.pnpm \
-    COREPACK_HOME=/opt/corepack \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     PATH=/home/fl/.pnpm:/opt/pgbin:$PATH \
     CI=1 \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -31,7 +29,8 @@ ENV HOME=/home/fl \
     DEMO_MODE=1 \
     DATABASE_URL=postgresql://frictionlens@127.0.0.1:5432/frictionlens
 
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate && chmod -R a+rX /opt/corepack
+# Playwright's image ships Node without corepack, so pnpm comes from npm.
+RUN npm install -g pnpm@10.34.9
 
 # Spaces run the container as user ID 1000, so build as that user too.
 RUN (id -u 1000 >/dev/null 2>&1 || useradd -m -u 1000 fl) \
