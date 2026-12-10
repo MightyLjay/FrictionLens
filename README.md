@@ -10,6 +10,14 @@ AI personas test your website in a real browser and show you where customers get
 
 Personas are simulations, so confirm important findings with real users.
 
+<p>
+  <img src="docs/screenshots/replay.webp" width="442" alt="A replay in the dashboard. Jordan, a first-time visitor, has reached the review step of the demo shop's checkout, and the think-aloud timeline shows the moment: “Wait, there's a $7.99 handling fee that wasn't in my cart,” with the findings that step raised.">
+  <img src="docs/screenshots/report-phone.webp" width="187" alt="The report on a phone: health score 42 out of 100, 83% of journeys completed and a friction score of 23, above the results matrix.">
+  <img src="docs/screenshots/finding-phone.webp" width="187" alt="A finding on a phone: a $7.99 handling fee appears for the first time on the review step, high severity, seen by 5 personas, with their words quoted.">
+</p>
+
+*A replay: Jordan meets a surprise $7.99 fee at the review step. Then, on a phone, the report and the finding that fee became.*
+
 > **See it run:** [the recorded demo](https://mightyljay.github.io/FrictionLens/) is one real test of the bundled demo shop (6 personas × 3 journeys), with every replay and the full report. It is a saved copy, so it can't start new runs; to run tests yourself, follow "Run it locally" below. The app also has a one-click sandbox mode for a hosted demo (see [DEPLOY.md → Live demo](DEPLOY.md#live-demo-hugging-face-spaces)).
 
 > **Status: feature-complete.** All 11 phases of the build plan are built and tested. What still needs real keys (AI, Stripe, email) is listed in [HANDOFF.md](HANDOFF.md). To put it online, follow [DEPLOY.md](DEPLOY.md).
