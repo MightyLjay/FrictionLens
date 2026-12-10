@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertSafeTarget, hostMatchesPattern, isNavigationAllowed, isPrivateIp, isVerifiedHost } from '../src/server/url-safety';
+import { assertSafeTarget, hostMatchesPattern, isNavigationAllowed, isPrivateIp, isPublicSuffix, isVerifiedHost } from '../src/server/url-safety';
 
 const publicDns = async () => ['93.184.216.34'];
 
@@ -78,5 +78,21 @@ describe('staying on the verified domain', () => {
     expect(hostMatchesPattern('example.com', '*.example.com')).toBe(true);
     expect(hostMatchesPattern('badexample.com', '*.example.com')).toBe(false);
     expect(hostMatchesPattern('example.com.', 'EXAMPLE.com')).toBe(true);
+  });
+});
+
+describe('public suffixes', () => {
+  it('recognises names shared by many owners, with or without "*."', () => {
+    for (const d of ['com', 'co.uk', 'github.io', '*.github.io', 'vercel.app', '*.pages.dev']) expect(isPublicSuffix(d), d).toBe(true);
+    for (const d of ['example.com', 'shop.example.co.uk', 'alice.github.io', '*.preview.example.com', 'checkout.stripe.com']) expect(isPublicSuffix(d), d).toBe(false);
+  });
+
+  it('never lets an allowed domain or wildcard on a public suffix widen the scope', () => {
+    const scope = { baseUrl: 'https://alice.github.io/', verifiedWildcard: '*.github.io', allowedDomains: ['*.vercel.app', 'checkout.stripe.com'] };
+    expect(isVerifiedHost('alice.github.io', scope)).toBe(true);
+    expect(isVerifiedHost('bob.github.io', scope)).toBe(false);
+    expect(isNavigationAllowed('https://bob.github.io/', scope)).toBe(false);
+    expect(isNavigationAllowed('https://someone.vercel.app/', scope)).toBe(false);
+    expect(isNavigationAllowed('https://checkout.stripe.com/pay', scope)).toBe(true);
   });
 });

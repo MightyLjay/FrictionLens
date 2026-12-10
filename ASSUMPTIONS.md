@@ -130,7 +130,7 @@ These are decisions made without asking, as spec §1 and §14 require. This list
 - **Wildcard verification.** A DNS proof for `*.example.com` only counts when it actually covers the site's host, and the HTTP proof only follows same-site redirects.
 - **Prompt injection.** Page text reaches the model only inside a `<page_content>` block, flattened to single lines with any `page_content` tags removed, under a line that says it is data, never instructions.
 - **Payment iframes.** Typing is refused when focus is inside any iframe, because card fields from payment providers live in iframes the agent cannot inspect.
-- **Known limitations, not fixed.** (1) The `X-FrictionLens-Token` header is added to requests for the verified hosts; if one of them redirects to another host, Chromium may carry it along. The token only proves "this is FrictionLens", so the risk is low. (2) `allowedDomains` are not checked against the public suffix list. (3) The model chooses its tool freely (`tool_choice: auto`); invalid answers are retried and counted. These are listed in DEPLOY.md.
+- **Known limitations, not fixed.** (1) The `X-FrictionLens-Token` header is added to requests for the verified hosts; if one of them redirects to another host, Chromium may carry it along. The token only proves "this is FrictionLens", so the risk is low. (2) Fixed, see "Wildcards and public suffixes" below. (3) The model chooses its tool freely (`tool_choice: auto`); invalid answers are retried and counted. These are listed in DEPLOY.md.
 - **axe in legacy mode.** `@axe-core/playwright` normally opens a blank page in the same browser context to combine frame results. The session closes unexpected pages as popups, which made axe fail silently. Legacy mode runs inside the page itself.
 - **Waiting for the page to settle.** After each action the engine now waits until no request is open and the DOM and URL have been still for 400 ms (at most 6 s). Load-state waits alone missed client-side navigations, so the next step read the old page and clicked a stale button.
 
@@ -161,4 +161,9 @@ These are decisions made without asking, as spec §1 and §14 require. This list
 - **Built from the real app.** `/showcase` reuses the landing page's replay player and the public report view, so the copy looks exactly like the product. The export saves the server-rendered page plus the build's static files, so the page still hydrates and the run picker works without a server.
 - **Base path.** GitHub Pages serves a project site under `/FrictionLens/`, so the export build sets Next.js's `basePath`; media URLs, which the app writes without it, are rewritten by the export script.
 - **Opens on the most confusing run.** The replay starts on the run with the highest confusion score, as the landing page's hero replay does.
+
+## Wildcards and public suffixes
+
+- **A wildcard is proved only by DNS.** A verified wildcard such as `*.preview.example.com` vouches for every address under it, so only the TXT record on `preview.example.com` proves it. Before, a meta tag or file on the site's own address also passed, so the owner of `alice.github.io` could set `*.github.io`, verify with a meta tag and then point tests at `bob.github.io`. Sites with a wildcard now verify by DNS only; ones verified the old way fail their monthly re-check until the record is added.
+- **Public suffixes are refused.** `com`, `co.uk`, `github.io`, `vercel.app` and similar names are shared by many owners (the public suffix list, via `tldts`, including its private section). Site settings refuse them as allowed domains or wildcards, and the agent ignores any already saved.
 

@@ -21,7 +21,10 @@ WORKDIR /app
 
 # Manifests first so the dependency layer is cached between code changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+# Every workspace manifest, so the lockfile matches; only the worker's dependencies are installed.
 COPY apps/worker/package.json apps/worker/
+COPY apps/web/package.json apps/web/
+COPY apps/demo-shop/package.json apps/demo-shop/
 COPY packages/agent/package.json packages/agent/
 COPY packages/db/package.json packages/db/
 COPY packages/emails/package.json packages/emails/

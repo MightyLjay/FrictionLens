@@ -17,6 +17,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    # bash with -eo pipefail, so a failing command piped into tee still fails the step.
+    shell: bash
+
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   TEST_DATABASE_URL: postgresql://frictionlens:frictionlens@localhost:5432/frictionlens_test
@@ -39,9 +44,9 @@ jobs:
           --health-cmd "pg_isready -U frictionlens"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -68,9 +73,9 @@ jobs:
           --health-cmd "pg_isready -U frictionlens"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -80,7 +85,7 @@ jobs:
       - run: pnpm test:e2e
       - name: Keep the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-report
           path: e2e/report
@@ -92,17 +97,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # On failure, the last lines of each build go into an annotation on the run.
       - name: Build the worker image
-        run: docker build -f apps/worker/Dockerfile -t frictionlens-worker .
+        run: |
+          docker build --progress=plain -f apps/worker/Dockerfile -t frictionlens-worker . 2>&1 | tee build.log || {
+            node .github/annotate-log.mjs "Worker image build" build.log
+            exit 1
+          }
       - name: Build the live-demo image from this branch
-        run: docker build --build-arg FL_REF="${GITHUB_REF_NAME}" -t frictionlens-demo deploy/huggingface
+        run: |
+          docker build --progress=plain --build-arg FL_REF="${GITHUB_REF_NAME}" -t frictionlens-demo deploy/huggingface 2>&1 | tee build.log || {
+            node .github/annotate-log.mjs "Demo image build" build.log
+            exit 1
+          }
       - name: Boot the live demo and wait for its sample report
         run: |
           docker run -d --name demo -p 7860:7860 frictionlens-demo
           fail() {
-            log=$(docker logs demo 2>&1 | tail -60 | sed -e ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
-            echo "::error title=$1::$log"
+            docker logs demo > demo.log 2>&1
+            node .github/annotate-log.mjs "$1" demo.log 60
             exit 1
           }
           for _ in $(seq 1 60); do
@@ -111,7 +125,8 @@ jobs:
           done
           [ -s home.html ] || fail "The web app never answered on port 7860"
           grep -q "Try the live demo" home.html || fail "The landing page has no Try the live demo button"
-          curl -fsS http://localhost:7860/signup | grep -q "Start the demo" || fail "The sign-up page has no Start the demo button"
+          curl -fsS -o signup.html http://localhost:7860/signup || fail "The sign-up page did not load"
+          grep -q "Start the demo" signup.html || fail "The sign-up page has no Start the demo button"
           # The sample report is recorded in the background by Chromium, with the scripted AI.
           for _ in $(seq 1 96); do
             where=$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:7860/sample-report)

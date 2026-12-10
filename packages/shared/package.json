@@ -20,6 +20,7 @@
     "ioredis": "^6.1.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "tldts": "^7.6.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

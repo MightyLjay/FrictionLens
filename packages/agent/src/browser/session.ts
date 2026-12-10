@@ -91,6 +91,18 @@ const QUIET_MS = 400;
 const SETTLE_MAX_MS = 6000;
 /** Requests open longer than this (streams, long polling, analytics beacons) no longer hold settle() back. */
 const LONG_REQUEST_MS = 4000;
+/**
+ * Page loads and form submissions (any non-GET request) are what the persona is waiting for, so
+ * they hold settle() back however long they take, up to this cap: on a slow-3G persona a submit
+ * can take several seconds.
+ */
+const ACTION_SETTLE_MAX_MS = 15_000;
+
+interface InflightRequest {
+  started: number;
+  /** A page load or a form submission, as opposed to background traffic. */
+  action: boolean;
+}
 
 export class BrowserSession {
   page!: Page;
@@ -100,7 +112,7 @@ export class BrowserSession {
   private readonly safeHosts = new Map<string, boolean>();
   private videoPaths: string[] = [];
   /** Requests in flight in this context, with their start time. */
-  private readonly inflight = new Map<object, number>();
+  private readonly inflight = new Map<object, InflightRequest>();
   readonly scope: SiteDomainScope;
   readonly startUrl: string;
 
@@ -191,7 +203,15 @@ export class BrowserSession {
     // Track open requests so settle() also waits for client-side navigations and form posts,
     // which load-state waits do not see once the document has loaded.
     context.on('request', (request) => {
-      this.inflight.set(request, Date.now());
+      const type = request.resourceType();
+      let mainFrameLoad = false;
+      try {
+        mainFrameLoad = type === 'document' && request.frame().parentFrame() === null;
+      } catch {
+        // service-worker requests have no frame
+      }
+      const action = mainFrameLoad || (request.method() !== 'GET' && type !== 'ping' && type !== 'eventsource' && type !== 'websocket');
+      this.inflight.set(request, { started: Date.now(), action });
     });
     const done = (request: object) => {
       this.inflight.delete(request);
@@ -316,13 +336,16 @@ export class BrowserSession {
     // After a click, a single-page app may still be fetching and rendering the next view even
     // though the document's load states fired long ago. Wait until no request is open and the
     // DOM and URL have stopped changing.
-    const deadline = Date.now() + SETTLE_MAX_MS;
+    const started = Date.now();
     let last = await this.quietSignature();
-    let quietSince = Date.now();
-    while (Date.now() < deadline) {
+    let quietSince = started;
+    for (;;) {
       await new Promise((r) => setTimeout(r, 100));
       const now = Date.now();
-      const busy = [...this.inflight.values()].some((started) => now - started < LONG_REQUEST_MS);
+      const open = [...this.inflight.values()];
+      const waitingForAction = open.some((r) => r.action);
+      if (now - started >= (waitingForAction ? ACTION_SETTLE_MAX_MS : SETTLE_MAX_MS)) return;
+      const busy = waitingForAction || open.some((r) => now - r.started < LONG_REQUEST_MS);
       const sig = await this.quietSignature();
       if (busy || sig !== last) {
         last = sig;

@@ -2,7 +2,7 @@
 import { resolveTxt } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { BOT_UA_SUFFIX } from '../personas';
-import { assertSafeTarget, hostMatchesPattern } from './url-safety';
+import { assertSafeTarget, hostMatchesPattern, isPublicSuffix } from './url-safety';
 
 export const VERIFY_TXT_PREFIX = 'frictionlens-verify=';
 export const VERIFY_META_NAME = 'frictionlens-verify';
@@ -92,13 +92,39 @@ export async function checkSiteVerification(
   const tokens = opts.tokens.filter(Boolean);
   const base = new URL(opts.baseUrl);
 
-  // 1. DNS TXT on the host, or on the wildcard's parent domain.
-  // An IP address has no DNS records to check (and looking one up only waits for a timeout).
-  const dnsHosts = isIP(base.hostname.replace(/^\[|\]$/g, '')) ? [] : [base.hostname];
-  // The wildcard only counts when it covers the site's own host: proof on attacker.com must not
-  // verify a site on victim.com.
-  if (opts.wildcard?.startsWith('*.') && hostMatchesPattern(base.hostname, opts.wildcard)) dnsHosts.unshift(opts.wildcard.slice(2));
   const lookupTxt = deps.resolveTxt ?? resolveTxt;
+
+  // A wildcard vouches for every address under its parent domain, so only the TXT record on that
+  // parent can prove it: a meta tag or file on one address proves just that address. It must also
+  // cover the site's own host (proof on attacker.com must not verify victim.com) and must not be a
+  // public suffix such as *.github.io, which nobody owns all of.
+  if (opts.wildcard) {
+    const parent = opts.wildcard.startsWith('*.') ? opts.wildcard.slice(2) : '';
+    if (!parent || !hostMatchesPattern(base.hostname, opts.wildcard) || isPublicSuffix(parent)) {
+      return {
+        ok: false,
+        details: [`The wildcard ${opts.wildcard} can't be verified: it must cover ${base.hostname} and sit under a domain you own. Change or remove it in the site settings.`],
+      };
+    }
+    try {
+      const records = (await lookupTxt(parent)).map((chunks) => chunks.join('').trim());
+      if (records.some((r) => tokens.some((t) => r === `${VERIFY_TXT_PREFIX}${t}`))) {
+        return { ok: true, method: 'DNS_TXT', details: [`Found the TXT record on ${parent}, which covers ${opts.wildcard}.`] };
+      }
+    } catch {
+      // no TXT records at all
+    }
+    return {
+      ok: false,
+      details: [
+        `DNS: no TXT record "${VERIFY_TXT_PREFIX}…" with your token on ${parent}. A wildcard (${opts.wildcard}) is proved only by that record; the meta tag and file prove just one address. Add the record, or remove the wildcard in the site settings.`,
+      ],
+    };
+  }
+
+  // 1. DNS TXT on the host. An IP address has no DNS records to check (looking one up only
+  // waits for a timeout).
+  const dnsHosts = isIP(base.hostname.replace(/^\[|\]$/g, '')) ? [] : [base.hostname];
   for (const host of dnsHosts) {
     try {
       const records = (await lookupTxt(host)).map((chunks) => chunks.join('').trim());

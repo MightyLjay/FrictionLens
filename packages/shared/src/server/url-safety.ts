@@ -2,6 +2,7 @@
 // navigates within the verified domain plus the owner's allow list.
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { getPublicSuffix } from 'tldts';
 
 export class UnsafeTargetError extends Error {
   constructor(message: string) {
@@ -163,6 +164,17 @@ export interface SiteDomainScope {
   allowedDomains?: string[] | null;
 }
 
+/**
+ * True when the domain (or the part after "*." in a pattern) is itself a public suffix, such as
+ * com, co.uk, github.io or vercel.app: a name shared by many unrelated owners' sites, so no single
+ * site owner can allow or verify all of it.
+ */
+export function isPublicSuffix(domainOrPattern: string): boolean {
+  const domain = domainOrPattern.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
+  if (!domain) return false;
+  return getPublicSuffix(domain, { allowPrivateDomains: true }) === domain;
+}
+
 /** Is the host part of the verified site (the site host, its www twin, or the verified wildcard)? */
 export function isVerifiedHost(host: string, scope: SiteDomainScope): boolean {
   let siteHost: string;
@@ -172,7 +184,8 @@ export function isVerifiedHost(host: string, scope: SiteDomainScope): boolean {
     return false;
   }
   if (stripWww(host) === stripWww(siteHost)) return true;
-  return !!scope.verifiedWildcard && hostMatchesPattern(host, scope.verifiedWildcard);
+  // A wildcard on a public suffix would cover other people's sites; saved ones are ignored.
+  return !!scope.verifiedWildcard && !isPublicSuffix(scope.verifiedWildcard) && hostMatchesPattern(host, scope.verifiedWildcard);
 }
 
 /** May the agent navigate the top-level page to this URL? */
@@ -186,5 +199,5 @@ export function isNavigationAllowed(rawUrl: string, scope: SiteDomainScope): boo
   if (rawUrl === 'about:blank') return true;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
   if (isVerifiedHost(url.hostname, scope)) return true;
-  return (scope.allowedDomains ?? []).some((p) => hostMatchesPattern(url.hostname, p));
+  return (scope.allowedDomains ?? []).some((p) => !isPublicSuffix(p) && hostMatchesPattern(url.hostname, p));
 }

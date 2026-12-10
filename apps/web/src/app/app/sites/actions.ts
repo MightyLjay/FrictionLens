@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { prisma, requireRole, scoped } from '@fl/db';
 import { addTemplateJourneys, audit, createBatch, createSite, defaultJourneyKeys, schedulerId, verifySite } from '@fl/db/services';
 import { CreateSiteInputSchema, SiteSettingsInputSchema } from '@fl/shared';
-import { createLogger, getQueue, hostMatchesPattern, storage, storageKeys } from '@fl/shared/server';
+import { createLogger, getQueue, hostMatchesPattern, isPublicSuffix, storage, storageKeys } from '@fl/shared/server';
 import { limitExceeded, TOO_MANY } from '@/lib/rate-limit';
 import { actionError, formList, formString, type ActionState } from '@/lib/actions';
 import { requireTenant } from '@/lib/session';
@@ -91,6 +91,16 @@ export async function updateSiteSettingsAction(siteId: string, _prev: ActionStat
         .filter(Boolean),
       verifiedWildcard: formString(formData, 'verifiedWildcard').trim() || null,
     });
+    const shared = input.allowedDomains.filter((d) => isPublicSuffix(d));
+    if (shared.length) {
+      return {
+        error: `${shared.join(', ')} ${shared.length === 1 ? 'is' : 'are'} shared by many unrelated sites (a public suffix), so personas can't be allowed onto all of it.`,
+        fieldErrors: { allowedDomains: ['Use the exact domain, such as checkout.stripe.com.'] },
+      };
+    }
+    if (input.verifiedWildcard && isPublicSuffix(input.verifiedWildcard)) {
+      return { error: `${input.verifiedWildcard} covers many unrelated sites (a public suffix), so it can't be verified.`, fieldErrors: { verifiedWildcard: ['Use a pattern under a domain you own, such as *.preview.example.com.'] } };
+    }
     if (input.verifiedWildcard && !hostMatchesPattern(new URL(site.baseUrl).hostname, input.verifiedWildcard)) {
       return { error: `The wildcard must cover the site's own address (${new URL(site.baseUrl).hostname}).`, fieldErrors: { verifiedWildcard: ['Use a pattern that includes the site address.'] } };
     }
