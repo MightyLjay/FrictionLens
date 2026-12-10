@@ -13,15 +13,15 @@ FrictionLens runs as three pieces plus managed services:
 
 The web app never runs a browser. Everything slow happens in the worker, which scales horizontally: add more worker containers to run more tests at once.
 
-For a public portfolio demo instead of a real service, see [Live demo](#live-demo-hugging-face-spaces) below: everything in one free container.
+For a public portfolio demo instead of a real service, see [Live demo](#live-demo-hugging-face-spaces) (everything in one container) or the free [Recorded demo](#recorded-demo-free-github-pages) below.
 
 ## Live demo (Hugging Face Spaces)
 
-`deploy/huggingface/` holds a one-container demo for a free Hugging Face Space (CPU basic: 2 vCPU, 16 GB RAM). The container runs PostgreSQL, the demo shop, the worker and the web app, with `DEMO_MODE=1`:
+`deploy/huggingface/` holds a one-container demo for a Hugging Face Docker Space (CPU basic: 2 vCPU, 16 GB RAM). Since late 2026, Docker Spaces need Hugging Face's paid PRO plan; any Docker host with about 2 GB of memory can run the same image. For a free option without sign-ups, see [Recorded demo](#recorded-demo-free-github-pages). The container runs PostgreSQL, the demo shop, the worker and the web app, with `DEMO_MODE=1`:
 
 - **Try the live demo** signs a visitor in to a new throwaway account. No email, password or card.
 - Visitors go through onboarding on the Free plan (8 runs, 4 personas). The demo shop is the only site they can add; any other URL is refused.
-- The AI's answers are replayed from a recording (`LLM_PROVIDER=replay`), so runs cost nothing and need no API key.
+- A scripted stand-in written for the demo shop plays the AI (`LLM_PROVIDER=replay`), so runs cost nothing and need no API key.
 - Sandboxes are deleted after `DEMO_SANDBOX_HOURS` (24), with their screenshots and videos. One network can start 5 sandboxes an hour, and the whole demo 200 an hour.
 - On start, the container also records the sample report behind "See a sample report" (about 3 minutes).
 - Nothing is kept between starts: a restart is a reset. A free Space sleeps after two days without visitors and takes a few minutes to wake.
@@ -41,6 +41,25 @@ Never set `DEMO_MODE` on a real deployment: it lets anyone create an account wit
 To deploy new commits, push them to the branch, then use **Settings → Factory rebuild**.
 
 To try the container locally: `docker build -t frictionlens-demo deploy/huggingface`, then `docker run --rm -p 7860:7860 frictionlens-demo` and open <http://localhost:7860>.
+
+## Recorded demo (free, GitHub Pages)
+
+A free alternative to the live demo: one finished test of the demo shop, saved as static files and served by GitHub Pages at <https://mightyljay.github.io/FrictionLens/>. Visitors watch every persona's replay and read the full report, but can't start runs. The page is `/showcase` in the web app; `scripts/export-showcase.mjs` saves it with its scripts, styles and screenshots.
+
+To record and publish a new one (with Postgres running and `STORAGE_DRIVER=local`):
+
+1. Start the demo shop (`pnpm --filter @fl/demo-shop dev`, or a production build) at `DEMO_SHOP_URL`.
+2. Record a test: `pnpm seed:demo`. It uses the scripted stand-in for the AI unless you pass `--real`.
+3. Build and start the web app under the Pages path. In PowerShell:
+
+   ```powershell
+   $env:NEXT_BASE_PATH = 'FrictionLens'; $env:NEXT_DIST_DIR = '.next-showcase'
+   pnpm --filter @fl/web build
+   pnpm --filter @fl/web exec next start --port 3220
+   ```
+
+4. In another terminal: `node scripts/export-showcase.mjs --url http://127.0.0.1:3220 --storage <your LOCAL_STORAGE_DIR> --out showcase-site`.
+5. Commit the contents of `showcase-site/` as the only files on the `gh-pages` branch and push it. GitHub Pages serves that branch (**Settings → Pages → Deploy from a branch → gh-pages, / (root)**).
 
 ## Accounts and keys you need
 

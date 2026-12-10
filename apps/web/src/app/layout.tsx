@@ -45,7 +45,7 @@ function DemoBanner() {
   return (
     <aside aria-label="About this live demo" className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
       <strong className="font-semibold text-foreground">Live demo.</strong> Sandboxes are deleted after {hours} hours and test the bundled demo shop only.
-      {provider === 'replay' ? ' The AI’s answers are replayed from a recording, so runs cost nothing.' : null}{' '}
+      {provider === 'replay' ? ' A scripted stand-in written for the demo shop plays the AI, so runs cost nothing.' : null}{' '}
       <a href="https://github.com/MightyLjay/FrictionLens" className="font-medium text-foreground underline underline-offset-4">
         Source code
       </a>

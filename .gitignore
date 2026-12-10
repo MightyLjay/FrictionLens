@@ -32,3 +32,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# Static export of the recorded demo (scripts/export-showcase.mjs)
+showcase-site/

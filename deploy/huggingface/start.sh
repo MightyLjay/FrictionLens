@@ -50,7 +50,7 @@ run worker pnpm --filter @fl/worker exec tsx src/index.ts
 run web pnpm --filter @fl/web exec next start --port "$WEB_PORT" --hostname 0.0.0.0
 
 # The landing page's "See a sample report": one finished batch on the demo shop, built with
-# recorded AI answers once the shop is up. The rest of the demo works while it runs.
+# the scripted AI stand-in once the shop is up. The rest of the demo works while it runs.
 (
   for _ in $(seq 1 90); do
     node -e "fetch('http://127.0.0.1:3002/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" && break

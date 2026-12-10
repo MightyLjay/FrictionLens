@@ -6,7 +6,7 @@ One entry per build phase from [docs/SPEC.md](docs/SPEC.md) §13. **Verified** l
 | --- | --- |
 | 0. Foundation | Done |
 | 1. Auth and sites | Done |
-| 2. Agent engine | Done, checked with recorded AI responses only |
+| 2. Agent engine | Done, checked with the scripted replay model only |
 | 3. Demo shop | Done, real-model acceptance not run |
 | 4. Queue and runs UI | Done |
 | 5. Findings | Done |
@@ -188,4 +188,14 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - Docs: DEPLOY.md "Live demo", README, ASSUMPTIONS.md.
 - **Verified:** production builds of the web app and demo shop with `DEMO_MODE=1`, Postgres queue, local storage and the replay model, on a throwaway database. A visitor went from the landing page through sign-in, demo shop, ownership check and 8 runs to the dashboard; the sample report built in under 3 minutes. New tests: sandbox creation, the demo-shop-only rule, cleanup, the verification checks, and the agent loading the demo shop at 127.0.0.1. `pnpm typecheck`, `pnpm lint` and `pnpm test` (132 tests, `FL_REQUIRE_DB=1`) pass.
 - **Not verified:** the Docker image and the Space itself (no Docker here).
+
+## Recorded demo on GitHub Pages (2026-12-10)
+
+- **Why:** Hugging Face now charges for Docker Spaces, and no free host gives the full app the ~2 GB its test browser needs. A static copy of one real test is free and never sleeps.
+- **Done:**
+  - `/showcase`: an intro, a grid of all 18 runs (6 personas × 3 journeys) with a replay player opening on the most confusing run, and the full report.
+  - `scripts/export-showcase.mjs` saves it as static files. `NEXT_BASE_PATH` builds the app under the GitHub Pages path.
+  - DEPLOY.md, "Recorded demo".
+  - Wording fix: the replay model is a scripted stand-in written for the demo shop, not recorded AI output. The banner and docs now say so.
+- **Verified:** a fresh recording (15 of 18 runs completed; Alex, the keyboard-only persona, gives up on all three) exported to 11 MB. Served under `/FrictionLens/` like GitHub Pages: the page hydrates, the run grid switches replays, all 140 screenshots load, no console errors or failed requests, axe finds nothing in light or dark, and nothing scrolls sideways at phone width.
 

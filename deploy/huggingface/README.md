@@ -19,7 +19,7 @@ against Pinecrest (a demo shop with eight usability problems planted on purpose)
 watch the replays and read the ranked findings.
 
 - Sandboxes are deleted after 24 hours, and the demo tests the bundled demo shop only.
-- The AI's answers are replayed from a recording, so runs cost nothing.
+- A scripted stand-in written for the demo shop plays the AI, so runs cost nothing.
 - The Space resets when it restarts, and it sleeps after two days without visitors. The
   first visit after that takes a few minutes.
 

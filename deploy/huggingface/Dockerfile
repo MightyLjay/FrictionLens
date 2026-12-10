@@ -4,7 +4,7 @@
 #
 # Space variables (optional, Settings → Variables and secrets):
 #   FL_REF        branch or tag to build (default main); a rebuild picks up new commits
-#   LLM_PROVIDER  "replay" (default: recorded AI answers, free) or "anthropic" with the
+#   LLM_PROVIDER  "replay" (default: a scripted stand-in for the AI, free) or "anthropic" with the
 #                 ANTHROPIC_API_KEY secret (real Claude calls, billed to that key)
 #
 # Try it locally from the repository root:
