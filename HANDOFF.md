@@ -14,7 +14,8 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 - All phases (0–10) and the live demo mode are built. The work was merged into `main` on 2026-12-10; the Hugging Face Space builds `main`.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF).
 - What is left needs real accounts and keys, or Docker. See "Definition of done (spec §14)" below.
-- **Live demo:** `DEMO_MODE` and `deploy/huggingface/` put a one-click sandbox demo on a free Hugging Face Space (DEPLOY.md → "Live demo"). Tested locally with production builds; the container image itself has not been built (no Docker here), so the first Space build is its first real build.
+- **Recorded demo (live):** <https://mightyljay.github.io/FrictionLens/> serves a saved copy of one real test (all 18 replays and the report) from the `gh-pages` branch; the portfolio links to it. To record a new one, see DEPLOY.md → "Recorded demo".
+- **Live demo mode:** `DEMO_MODE` and `deploy/huggingface/` run a one-click sandbox in one container (DEPLOY.md → "Live demo"). Hugging Face now charges for Docker Spaces, so it isn't hosted; tested locally with production builds, the image itself never built (no Docker here).
 
 ## Definition of done (spec §14)
 
