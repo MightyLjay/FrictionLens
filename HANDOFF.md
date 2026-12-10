@@ -39,7 +39,7 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 2. **Stripe test mode.** Put test keys in `.env`, run `pnpm db:seed` to create the prices, forward webhooks with `stripe listen --forward-to localhost:3000/api/stripe/webhook`, upgrade in `/app/settings/billing`, and check that the run limit changes.
 3. **Build the worker image** with Docker and run it against a local stack.
 4. **Deploy** following [DEPLOY.md](DEPLOY.md). For the portfolio, the live demo on a Hugging Face Space is the quickest way (DEPLOY.md → "Live demo"); then add its `*.hf.space` address to the portfolio's FrictionLens entry as "Live demo".
-5. **Optional:** add `withSentryConfig` for readable browser stack traces; strip the allowlist header on cross-origin redirects (see the known limitations in ASSUMPTIONS.md).
+5. **Optional:** add `withSentryConfig` for readable browser stack traces; the allowlist header can follow cross-origin redirects (see the known limitations in ASSUMPTIONS.md).
 
 ## Tests
 

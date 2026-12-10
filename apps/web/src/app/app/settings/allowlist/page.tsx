@@ -32,15 +32,16 @@ export default async function AllowlistPage() {
     <div className="grid gap-6 lg:max-w-3xl">
       <p className="text-sm text-muted-foreground">
         FrictionLens never solves CAPTCHAs or works around bot protection. If a persona hits a bot wall, the run ends as <strong>Blocked</strong> and you get a finding
-        explaining how to let the tester through. Use any of the three signals below in your firewall, CDN or bot-protection rules. Only requests to your verified site
-        carry the token.
+        explaining how to let the tester through. Use any of the three signals below in your firewall, CDN or bot-protection rules.
       </p>
 
       <Card>
         <CardHeader>
           <CardTitle>1. Request header</CardTitle>
           <CardDescription>
-            Every request the tester makes to your site&apos;s own domain includes this header. It is unique to {org.name}; keep it private like a password.
+            Every request the tester makes to your site&apos;s own domain includes this header. It is unique to {org.name}; keep it private. If your site redirects the
+            tester to another domain, the browser sends the header there too, so use it to skip bot checks and rate limits, never to skip sign-in, and regenerate it if
+            it leaks.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
