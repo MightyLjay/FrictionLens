@@ -11,9 +11,9 @@ AI personas test your website in a real browser and show you where customers get
 Personas are simulations, so confirm important findings with real users.
 
 <p>
-  <img src="docs/screenshots/replay.webp" width="442" alt="A replay in the dashboard. Jordan, a first-time visitor, has reached the review step of the demo shop's checkout, and the think-aloud timeline shows the moment: “Wait, there's a $7.99 handling fee that wasn't in my cart,” with the findings that step raised.">
-  <img src="docs/screenshots/report-phone.webp" width="187" alt="The report on a phone: health score 42 out of 100, 83% of journeys completed and a friction score of 23, above the results matrix.">
-  <img src="docs/screenshots/finding-phone.webp" width="187" alt="A finding on a phone: a $7.99 handling fee appears for the first time on the review step, high severity, seen by 5 personas, with their words quoted.">
+  <img src="docs/screenshots/replay.webp" width="384" alt="A replay in the dashboard. Jordan, a first-time visitor, has reached the review step of the demo shop's checkout, and the think-aloud timeline shows the moment: “Wait, there's a $7.99 handling fee that wasn't in my cart,” with the findings that step raised.">
+  <img src="docs/screenshots/report-phone.webp" width="162" alt="The report on a phone: health score 42 out of 100, 83% of journeys completed and a friction score of 23, above the results matrix.">
+  <img src="docs/screenshots/finding-phone.webp" width="162" alt="A finding on a phone: a $7.99 handling fee appears for the first time on the review step, high severity, seen by 5 personas, with their words quoted.">
 </p>
 
 *A replay: Jordan meets a surprise $7.99 fee at the review step. Then, on a phone, the report and the finding that fee became.*
