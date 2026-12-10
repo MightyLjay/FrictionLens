@@ -1,0 +1,104 @@
+# Re-records the recorded demo (https://mightyljay.github.io/FrictionLens/) and publishes it to
+# the gh-pages branch, which GitHub Pages serves. Runs when the app changes on main, or by hand
+# from the Actions tab. The steps are the ones in DEPLOY.md, "Recorded demo".
+name: Recorded demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'scripts/export-showcase.mjs'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/showcase.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recorded-demo
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    name: Record and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: frictionlens
+          POSTGRES_PASSWORD: frictionlens
+          POSTGRES_DB: frictionlens
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U frictionlens"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgresql://frictionlens:frictionlens@localhost:5432/frictionlens
+      APP_URL: http://localhost:3220
+      # A throwaway machine with throwaway data: these only need to be consistent within the run.
+      AUTH_SECRET: recorded-demo-ci-only-not-a-real-secret
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+      QUEUE_BACKEND: postgres
+      STORAGE_DRIVER: local
+      LOCAL_STORAGE_DIR: /tmp/fl-storage
+      LLM_PROVIDER: replay
+      DEMO_SHOP_URL: http://localhost:3232
+      NEXT_DIST_DIR: .next-showcase
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @fl/agent exec playwright install --with-deps chromium
+      - name: Prepare the database
+        run: pnpm --filter @fl/db migrate:deploy && pnpm --filter @fl/db seed
+      - name: Start the demo shop
+        run: |
+          pnpm --filter @fl/demo-shop build
+          nohup pnpm --filter @fl/demo-shop exec next start --port 3232 > shop.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3232/ && exit 0; sleep 2; done
+          exit 1
+      - name: Record a test (6 personas × 3 journeys, scripted AI)
+        run: pnpm --filter @fl/worker exec tsx src/cli/seed-demo.ts
+      - name: Build and start the web app under the Pages path
+        env:
+          NEXT_BASE_PATH: FrictionLens
+        run: |
+          pnpm --filter @fl/web build
+          nohup pnpm --filter @fl/web exec next start --port 3220 > web.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3220/FrictionLens/showcase && exit 0; sleep 2; done
+          exit 1
+      - name: Export the static site
+        run: |
+          node scripts/export-showcase.mjs --url http://127.0.0.1:3220 --base FrictionLens \
+            --dist apps/web/.next-showcase --storage "$LOCAL_STORAGE_DIR" --out showcase-site
+          grep -q "A recorded FrictionLens test" showcase-site/showcase/index.html
+      - name: Publish to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd showcase-site
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Recorded demo from ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+      - name: Report server output
+        if: failure()
+        run: |
+          node .github/annotate-log.mjs "Demo shop log" shop.log
+          node .github/annotate-log.mjs "Web app log" web.log

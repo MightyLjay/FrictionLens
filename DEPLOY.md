@@ -46,7 +46,9 @@ To try the container locally: `docker build -t frictionlens-demo deploy/huggingf
 
 A free alternative to the live demo: one finished test of the demo shop, saved as static files and served by GitHub Pages at <https://mightyljay.github.io/FrictionLens/>. Visitors watch every persona's replay and read the full report, but can't start runs. The page is `/showcase` in the web app; `scripts/export-showcase.mjs` saves it with its scripts, styles and screenshots.
 
-To record and publish a new one (with Postgres running and `STORAGE_DRIVER=local`):
+It stays current by itself: the **Recorded demo** GitHub Action (`.github/workflows/showcase.yml`) records a new test and republishes `gh-pages` whenever the app changes on `main`. You can also run it by hand from the Actions tab.
+
+To record and publish one from your own machine instead (with Postgres running and `STORAGE_DRIVER=local`):
 
 1. Start the demo shop (`pnpm --filter @fl/demo-shop dev`, or a production build) at `DEMO_SHOP_URL`.
 2. Record a test: `pnpm seed:demo`. It uses the scripted stand-in for the AI unless you pass `--real`.
@@ -194,7 +196,10 @@ Web = needed by `apps/web`; Worker = needed by `apps/worker`. Both read the same
 | `NEXT_PUBLIC_SENTRY_DSN` | ✓ (build time) | | Browser DSN; empty turns it off |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | ✓ (build time) | | e.g. `production` |
 
-Source maps are not uploaded (no `withSentryConfig`), so browser stack traces show minified code. Add the Sentry build plugin with `SENTRY_AUTH_TOKEN` if you want readable ones.
+| `SENTRY_AUTH_TOKEN` | ✓ (build time) | | Optional. An auth token with the `project:releases` scope; with it, the web build uploads source maps so browser stack traces are readable. Keep it secret. |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | ✓ (build time) | | The organization slug and the browser project that receive the source maps |
+
+With `SENTRY_AUTH_TOKEN` set, `next build` uploads the source maps after compiling and then deletes the browser ones, so they are never served. Without it the build is unchanged and browser stack traces show minified code.
 
 ### Worker
 

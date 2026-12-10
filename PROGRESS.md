@@ -209,3 +209,9 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
 - **Security:** a verified wildcard needed only a meta tag or file on the site's own address, so `*.github.io` could be claimed from one GitHub Pages site. Wildcards now need the DNS record on their parent domain, and public suffixes are refused as wildcards or allowed domains (`tldts`). See ASSUMPTIONS.md, "Wildcards and public suffixes".
 - **Verified:** CI run 48484347202 passed all three jobs: checks and tests, e2e, and the Docker images with the demo booting.
 
+## Recorded demo upkeep, report headings and Sentry source maps (2026-12-10)
+
+- **Recorded demo re-records itself:** `.github/workflows/showcase.yml` runs on app changes on `main` (or by hand): it records a test with the scripted AI, builds the app under the Pages path, exports `/showcase` and force-pushes it to `gh-pages`.
+- **Report headings:** `ReportView` takes a `headingOffset`. The recorded demo nests the report under its own "The report" heading (offset 2), so the page has one h1 and no skipped levels; the standalone report is unchanged.
+- **Sentry source maps:** with `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` at build time, `next.config.ts` wraps the config in `withSentryConfig` (from `@sentry/nextjs/config`): source maps are uploaded after the build and the browser ones deleted. Without a token nothing changes. Checked locally with a dummy token and an unreachable `SENTRY_URL`: the upload was attempted, failed as expected, and the build still passed. `instrumentation-client.ts` now exports `onRouterTransitionStart` for navigation traces.
+

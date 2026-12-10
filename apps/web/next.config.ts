@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 const repoRoot = path.resolve(process.cwd(), '../..');
@@ -47,4 +48,18 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Readable browser stack traces in Sentry: with SENTRY_AUTH_TOKEN (plus SENTRY_ORG and
+// SENTRY_PROJECT) set at build time, the build uploads its source maps to Sentry, then deletes the
+// browser ones so they are never served. Without a token the build is unchanged.
+export default process.env.SENTRY_AUTH_TOKEN
+  ? withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      sentryUrl: process.env.SENTRY_URL || undefined,
+      silent: !process.env.CI,
+      widenClientFileUpload: true,
+      sourcemaps: { delete: true },
+      telemetry: false,
+    })
+  : nextConfig;

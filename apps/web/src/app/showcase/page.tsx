@@ -68,7 +68,7 @@ export default async function ShowcasePage() {
             </h2>
             <p className="text-muted-foreground">What the site owner gets: scores, the results matrix and every finding, ranked.</p>
           </div>
-          <ReportView loaded={loaded} mode="share" />
+          <ReportView loaded={loaded} mode="share" headingOffset={2} />
         </section>
       </div>
     </main>

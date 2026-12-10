@@ -1,7 +1,7 @@
 // The report (section 9), rendered the same way in the dashboard, on the public share
 // link and in print mode (which the worker turns into the PDF).
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import type { Report } from '@fl/db';
 import {
   BATCH_TRIGGER_LABELS,
@@ -27,23 +27,32 @@ import { cn } from '@/lib/utils';
 
 export type ReportMode = 'app' | 'share' | 'print';
 
-function Section({ title, children, className, id }: { title: string; children: ReactNode; className?: string; id?: string }) {
+/**
+ * A heading `offset` levels deeper than in a standalone report, for pages that nest the report
+ * under their own headings (the recorded demo puts it under an h2).
+ */
+function H({ level, offset, ...props }: { level: number; offset: number } & ComponentPropsWithoutRef<'h2'>) {
+  const Tag = `h${Math.min(6, level + offset)}` as 'h2';
+  return <Tag {...props} />;
+}
+
+function Section({ title, children, className, id, offset }: { title: string; children: ReactNode; className?: string; id?: string; offset: number }) {
   return (
     <section aria-labelledby={id} className={cn('mt-8', className)}>
-      <h2 id={id} className="mb-3 text-lg font-semibold tracking-tight">
+      <H level={2} offset={offset} id={id} className="mb-3 text-lg font-semibold tracking-tight">
         {title}
-      </h2>
+      </H>
       {children}
     </section>
   );
 }
 
-function ChangeList({ title, items, empty, mode, tone }: { title: string; items: ReportChange[]; empty: string; mode: ReportMode; tone: 'critical' | 'success' | 'accent' }) {
+function ChangeList({ title, items, empty, mode, tone, offset }: { title: string; items: ReportChange[]; empty: string; mode: ReportMode; tone: 'critical' | 'success' | 'accent'; offset: number }) {
   return (
     <div className="avoid-break rounded-lg border bg-card p-4">
-      <h3 className="mb-2 flex items-center justify-between text-sm font-semibold">
+      <H level={3} offset={offset} className="mb-2 flex items-center justify-between text-sm font-semibold">
         {title} <Badge tone={tone}>{items.length}</Badge>
-      </h3>
+      </H>
       {items.length === 0 ? (
         <p className="text-xs text-muted-foreground">{empty}</p>
       ) : (
@@ -67,7 +76,8 @@ function ChangeList({ title, items, empty, mode, tone }: { title: string; items:
   );
 }
 
-export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mode: ReportMode; actions?: ReactNode }) {
+export function ReportView({ loaded, mode, actions, headingOffset = 0 }: { loaded: LoadedReport; mode: ReportMode; actions?: ReactNode; headingOffset?: number }) {
+  const offset = headingOffset;
   const { report, data, branding } = loaded;
   const finished = data.batch.finishedAt ?? report.createdAt.toISOString();
   const band = healthBand(report.healthScore);
@@ -87,7 +97,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
         <div className="min-w-0">
           {branding.whiteLabel ? <Logo name={branding.name} logoUrl={branding.logoUrl} /> : <Logo />}
           <p className="mt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">Usability report</p>
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{data.site.name}</h1>
+          <H level={1} offset={offset} className="text-2xl font-semibold tracking-tight break-words">{data.site.name}</H>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="break-all">{data.batch.targetUrl}</span> · {formatDateTime(finished)} ·{' '}
             {BATCH_TRIGGER_LABELS[data.batch.triggeredBy as BatchTrigger] ?? data.batch.triggeredBy}
@@ -98,14 +108,14 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
       </header>
 
       <section aria-labelledby="summary" className="mt-6 rounded-lg border bg-card p-5">
-        <h2 id="summary" className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <H level={2} offset={offset} id="summary" className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
           Executive summary
           {data.summarySource === 'ai' ? (
             <Badge tone="accent" title="Written by the AI report model from the data below">
               AI-written
             </Badge>
           ) : null}
-        </h2>
+        </H>
         <p className="leading-relaxed">{report.executiveSummary}</p>
       </section>
 
@@ -132,7 +142,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
         {data.counts.errored ? ` ${data.counts.errored} run${data.counts.errored === 1 ? '' : 's'} ended with an error and ${data.counts.errored === 1 ? 'is' : 'are'} not counted.` : ''}
       </p>
 
-      <Section title="Results matrix" id="matrix">
+      <Section offset={offset} title="Results matrix" id="matrix">
         <ResultsMatrix
           caption="Outcome of each persona on each journey"
           personas={data.personas.map((p) => ({ id: p.id, name: p.name, detail: `${p.age} · ${p.device}` }))}
@@ -143,7 +153,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
         <p className="mt-2 text-xs text-muted-foreground">Cells are tinted by the persona’s average confusion: green is calm, amber unsure, red lost.</p>
       </Section>
 
-      <Section title={data.topFindings.length ? `Top ${data.topFindings.length} findings` : 'Top findings'} id="findings" className="print-break-before">
+      <Section offset={offset} title={data.topFindings.length ? `Top ${data.topFindings.length} findings` : 'Top findings'} id="findings" className="print-break-before">
         {data.topFindings.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No problems were found in this batch.</p>
         ) : (
@@ -157,7 +167,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
                   <SourceBadge source={f.source} />
                   {f.regressed ? <Badge tone="critical">Regressed</Badge> : null}
                 </div>
-                <h3 className="mt-2 font-semibold">
+                <H level={3} offset={offset} className="mt-2 font-semibold">
                   {mode === 'app' ? (
                     <Link href={`/app/findings/${f.id}`} className="hover:underline">
                       {f.title}
@@ -165,7 +175,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
                   ) : (
                     f.title
                   )}
-                </h3>
+                </H>
                 <p className="text-xs text-muted-foreground">
                   {displayPath(f.pageUrl)} · affected {f.personasAffected.join(', ') || 'one persona'}
                 </p>
@@ -204,22 +214,22 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
         )}
       </Section>
 
-      <Section title="What changed since the last report" id="changes">
+      <Section offset={offset} title="What changed since the last report" id="changes">
         {data.changes.previousReportId == null ? (
           <p className="mb-3 text-sm text-muted-foreground">This is the first report for this site, so every finding is new.</p>
         ) : null}
         <div className="grid gap-3 md:grid-cols-3">
-          <ChangeList title="New" items={data.changes.new} empty="No new findings." mode={mode} tone="accent" />
-          <ChangeList title="Regressed" items={data.changes.regressed} empty="Nothing came back." mode={mode} tone="critical" />
-          <ChangeList title="Resolved" items={data.changes.resolved} empty="Nothing was resolved since the last report." mode={mode} tone="success" />
+          <ChangeList offset={offset} title="New" items={data.changes.new} empty="No new findings." mode={mode} tone="accent" />
+          <ChangeList offset={offset} title="Regressed" items={data.changes.regressed} empty="Nothing came back." mode={mode} tone="critical" />
+          <ChangeList offset={offset} title="Resolved" items={data.changes.resolved} empty="Nothing was resolved since the last report." mode={mode} tone="success" />
         </div>
       </Section>
 
       {data.timeToGoal.length || data.dropOffs.length ? (
-        <Section title="Time to goal and drop-off points" id="timing">
+        <Section offset={offset} title="Time to goal and drop-off points" id="timing">
           <div className="grid gap-3 md:grid-cols-2">
             <div className="avoid-break rounded-lg border bg-card p-4">
-              <h3 className="mb-2 text-sm font-semibold">Median time to goal</h3>
+              <H level={3} offset={offset} className="mb-2 text-sm font-semibold">Median time to goal</H>
               {data.timeToGoal.length ? (
                 <ul className="grid gap-1 text-sm">
                   {data.timeToGoal.map((t) => (
@@ -234,7 +244,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
               )}
             </div>
             <div className="avoid-break rounded-lg border bg-card p-4">
-              <h3 className="mb-2 text-sm font-semibold">Where personas gave up</h3>
+              <H level={3} offset={offset} className="mb-2 text-sm font-semibold">Where personas gave up</H>
               {data.dropOffs.length ? (
                 <ul className="grid gap-1 text-sm">
                   {data.dropOffs.slice(0, 8).map((d) => (
@@ -252,10 +262,10 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
         </Section>
       ) : null}
 
-      <Section title="Appendix" id="appendix" className="print-break-before">
+      <Section offset={offset} title="Appendix" id="appendix" className="print-break-before">
         <div className="grid gap-4 text-sm">
           <div>
-            <h3 className="mb-2 font-semibold">Personas</h3>
+            <H level={3} offset={offset} className="mb-2 font-semibold">Personas</H>
             <ul className="grid gap-2 sm:grid-cols-2">
               {data.personas.map((p) => (
                 <li key={p.id} className="avoid-break rounded-md border p-3">
@@ -271,7 +281,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
             </ul>
           </div>
           <div>
-            <h3 className="mb-2 font-semibold">Journeys</h3>
+            <H level={3} offset={offset} className="mb-2 font-semibold">Journeys</H>
             <ul className="grid gap-1">
               {data.journeys.map((j) => (
                 <li key={j.id}>
@@ -281,7 +291,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
             </ul>
           </div>
           <div>
-            <h3 className="mb-2 font-semibold">Runs</h3>
+            <H level={3} offset={offset} className="mb-2 font-semibold">Runs</H>
             <p className="text-xs text-muted-foreground">
               {data.counts.runs} runs: {data.counts.completed} completed, {data.counts.abandoned} abandoned, {data.counts.blocked} blocked, {data.counts.errored} errors,{' '}
               {data.counts.canceled} canceled. Batch started {formatDateTime(data.batch.createdAt)}
@@ -299,7 +309,7 @@ export function ReportView({ loaded, mode, actions }: { loaded: LoadedReport; mo
             </ul>
           </div>
           <div>
-            <h3 className="mb-2 font-semibold">Pages visited ({data.pagesVisited.length})</h3>
+            <H level={3} offset={offset} className="mb-2 font-semibold">Pages visited ({data.pagesVisited.length})</H>
             <ul className="columns-1 gap-6 text-xs text-muted-foreground sm:columns-2">
               {data.pagesVisited.slice(0, 80).map((p) => (
                 <li key={p} className="break-all">
