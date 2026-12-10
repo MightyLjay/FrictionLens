@@ -1,0 +1,121 @@
+# Checks every push and pull request on a clean Linux machine:
+#   check   typecheck, lint and every Vitest suite against a real Postgres (FL_REQUIRE_DB=1)
+#   e2e     the Playwright journey: sign-up, demo shop, runs, replay, findings, PDF
+#   docker  builds the worker image and the one-container live demo, boots the demo and
+#           waits until its worker has recorded the sample report (push events only)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  TEST_DATABASE_URL: postgresql://frictionlens:frictionlens@localhost:5432/frictionlens_test
+  FL_REQUIRE_DB: '1'
+
+jobs:
+  check:
+    name: Typecheck, lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: frictionlens
+          POSTGRES_PASSWORD: frictionlens
+          POSTGRES_DB: frictionlens_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U frictionlens"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for the agent tests
+        run: pnpm --filter @fl/agent exec playwright install --with-deps chromium
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+  e2e:
+    name: End-to-end journey
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: frictionlens
+          POSTGRES_PASSWORD: frictionlens
+          POSTGRES_DB: frictionlens_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U frictionlens"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/report
+          retention-days: 7
+
+  docker:
+    name: Docker images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the worker image
+        run: docker build -f apps/worker/Dockerfile -t frictionlens-worker .
+      - name: Build the live-demo image from this branch
+        run: docker build --build-arg FL_REF="${GITHUB_REF_NAME}" -t frictionlens-demo deploy/huggingface
+      - name: Boot the live demo and wait for its sample report
+        run: |
+          docker run -d --name demo -p 7860:7860 frictionlens-demo
+          fail() {
+            log=$(docker logs demo 2>&1 | tail -60 | sed -e ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error title=$1::$log"
+            exit 1
+          }
+          for _ in $(seq 1 60); do
+            curl -fsS -o home.html http://localhost:7860/ && break
+            sleep 5
+          done
+          [ -s home.html ] || fail "The web app never answered on port 7860"
+          grep -q "Try the live demo" home.html || fail "The landing page has no Try the live demo button"
+          curl -fsS http://localhost:7860/signup | grep -q "Start the demo" || fail "The sign-up page has no Start the demo button"
+          # The sample report is recorded in the background by Chromium, with the scripted AI.
+          for _ in $(seq 1 96); do
+            where=$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:7860/sample-report)
+            case "$where" in */r/*) echo "Sample report: $where"; exit 0 ;; esac
+            sleep 5
+          done
+          fail "The sample report was not recorded within 8 minutes"
