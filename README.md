@@ -1,5 +1,7 @@
 # FrictionLens
 
+[![CI](https://github.com/MightyLjay/FrictionLens/actions/workflows/ci.yml/badge.svg)](https://github.com/MightyLjay/FrictionLens/actions/workflows/ci.yml)
+
 AI personas test your website in a real browser and show you where customers get stuck. You get:
 
 - a replay of every step,
@@ -58,6 +60,8 @@ pnpm test:e2e    # Playwright: sign-up to PDF in a real browser, with axe checks
 ```
 
 `pnpm test` starts a demo shop on port 3112 for the agent test; `pnpm test:e2e` starts its own web app, demo shop and worker on ports 3100–3103 with the replay model. Both can run while `pnpm dev` is running. Without Postgres, the database suites are skipped with a warning (set `FL_REQUIRE_DB=1` to make that an error, as CI does).
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of this on every push and pull request against a real Postgres. On pushes it also builds the worker image and the live-demo image, boots the demo and waits until its worker has recorded the sample report. Failures show up as annotations on the run, so they can be read without opening the logs.
 
 ## Docs
 

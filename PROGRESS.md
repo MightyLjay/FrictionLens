@@ -199,3 +199,13 @@ Next steps, in order: [HANDOFF.md](HANDOFF.md).
   - Wording fix: the replay model is a scripted stand-in written for the demo shop, not recorded AI output. The banner and docs now say so.
 - **Verified:** a fresh recording (15 of 18 runs completed; Alex, the keyboard-only persona, gives up on all three) exported to 11 MB. Served under `/FrictionLens/` like GitHub Pages: the page hydrates, the run grid switches replays, all 140 screenshots load, no console errors or failed requests, axe finds nothing in light or dark, and nothing scrolls sideways at phone width.
 
+## CI and a verification fix (2026-12-10)
+
+- **CI:** `.github/workflows/ci.yml` runs typecheck, lint and every Vitest suite against a real Postgres, the Playwright journey, and on pushes builds both Docker images and boots the live demo until its worker records the sample report. Failures post their output as annotations.
+- **What CI found and what changed:**
+  - Playwright's image has no corepack: both images install pnpm with npm. The worker image also copies every workspace manifest so the frozen lockfile matches.
+  - The e2e setup now seeds the built-in personas; a fresh database had none.
+  - On a slow machine, Priya (slow 3G) read the page while her sign-up was still going through. `settle()` now waits up to 15 s for page loads, form submissions and the page fetch that follows them (Next.js RSC requests, or same-host fetches right after).
+- **Security:** a verified wildcard needed only a meta tag or file on the site's own address, so `*.github.io` could be claimed from one GitHub Pages site. Wildcards now need the DNS record on their parent domain, and public suffixes are refused as wildcards or allowed domains (`tldts`). See ASSUMPTIONS.md, "Wildcards and public suffixes".
+- **Verified:** CI run 48484347202 passed all three jobs: checks and tests, e2e, and the Docker images with the demo booting.
+

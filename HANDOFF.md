@@ -12,10 +12,10 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 ## Status
 
 - All phases (0–10) and the live demo mode are built. The work was merged into `main` on 2026-12-10; the Hugging Face Space builds `main`.
-- `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF).
+- `pnpm typecheck`, `pnpm lint` and `pnpm test` pass. `pnpm test:e2e` passes (Playwright, sign-up to PDF). CI runs all of them on every push, and builds and boots the Docker images.
 - What is left needs real accounts and keys, or Docker. See "Definition of done (spec §14)" below.
 - **Recorded demo (live):** <https://mightyljay.github.io/FrictionLens/> serves a saved copy of one real test (all 18 replays and the report) from the `gh-pages` branch; the portfolio links to it. To record a new one, see DEPLOY.md → "Recorded demo".
-- **Live demo mode:** `DEMO_MODE` and `deploy/huggingface/` run a one-click sandbox in one container (DEPLOY.md → "Live demo"). Hugging Face now charges for Docker Spaces, so it isn't hosted; tested locally with production builds, the image itself never built (no Docker here).
+- **Live demo mode:** `DEMO_MODE` and `deploy/huggingface/` run a one-click sandbox in one container (DEPLOY.md → "Live demo"). Hugging Face now charges for Docker Spaces, so it isn't hosted. CI builds the image, boots it and waits until its worker records the sample report.
 
 ## Definition of done (spec §14)
 
@@ -29,7 +29,7 @@ Last updated **2026-12-10**, after the fourth build session (phase 10: hardening
 | The dashboard passes axe-core with no serious or critical violations | **Done** for the pages the e2e test visits: the four onboarding steps, dashboard, replay, findings, finding detail and report. |
 | README runs it locally in 10 commands or fewer; DEPLOY.md covers production | **Done.** |
 | ASSUMPTIONS.md lists every decision | **Done.** |
-| Worker Dockerfile on Playwright's base image | **Written, not built:** the build machine has no Docker. Build it once with `docker build -f apps/worker/Dockerfile .` |
+| Worker Dockerfile on Playwright's base image | **Done.** CI builds it on every push (`.github/workflows/ci.yml`). |
 | Sentry | **Needs keys:** wired up, but only active when the DSN env vars are set. Not tested against a real Sentry project. |
 | Email | **Needs keys:** works through the dev mailbox. Real delivery needs a Resend key and a verified domain. |
 
